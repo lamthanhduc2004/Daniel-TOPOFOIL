@@ -26,11 +26,11 @@ namespace inst::ui {
     bool appletFinished = false;
     bool updateFinished = false;
     bool offlineDbUpdateCheckFinished = false;
-    constexpr int kMainGridCols = 3;
-    constexpr int kMainGridRows = 3;
-    constexpr int kMainGridTileWidth = 360;
+    constexpr int kMainGridCols = 4;
+    constexpr int kMainGridItemCount = 10;
+    constexpr int kMainGridTileWidth = 285;
     constexpr int kMainGridTileHeight = 170;
-    constexpr int kMainGridGapX = 20;
+    constexpr int kMainGridGapX = 16;
     constexpr int kMainGridGapY = 18;
     constexpr int kMainGridStartX = (1280 - ((kMainGridCols * kMainGridTileWidth) + ((kMainGridCols - 1) * kMainGridGapX))) / 2;
     constexpr int kMainGridStartY = 100;
@@ -359,6 +359,7 @@ namespace inst::ui {
             "main.menu.net"_lang,
             "main.menu.backup"_lang,
             "main.menu.set"_lang,
+            "Browse FTP server",
             "main.menu.exit"_lang
         };
         const std::vector<std::string> gridIcons = {
@@ -370,12 +371,13 @@ namespace inst::ui {
             inst::theme::Asset("romfs:/images/icons/cloud-download.png"),
             inst::theme::Asset("romfs:/images/icons/save-data-cloud.png"),
             inst::theme::Asset("romfs:/images/icons/settings.png"),
+            inst::theme::Asset("romfs:/images/icons/folder.png"),
             inst::theme::Asset("romfs:/images/icons/exit-run.png")
         };
-        this->mainGridTiles.reserve(kMainGridCols * kMainGridRows);
-        this->mainGridIcons.reserve(kMainGridCols * kMainGridRows);
-        this->mainGridLabels.reserve(kMainGridCols * kMainGridRows);
-        for (int i = 0; i < (kMainGridCols * kMainGridRows); i++) {
+        this->mainGridTiles.reserve(kMainGridItemCount);
+        this->mainGridIcons.reserve(kMainGridItemCount);
+        this->mainGridLabels.reserve(kMainGridItemCount);
+        for (int i = 0; i < kMainGridItemCount; i++) {
             const int col = i % kMainGridCols;
             const int row = i / kMainGridCols;
             const int x = kMainGridStartX + (col * (kMainGridTileWidth + kMainGridGapX));
@@ -482,6 +484,14 @@ namespace inst::ui {
         } else {
             mainApp->CreateShowDialog("main.hdd.title"_lang, "main.hdd.notfound"_lang, {"common.ok"_lang}, true);
         }
+    }
+
+    void MainPage::ftpMenuItem_Click() {
+        if (inst::util::getIPAddress() == "1.0.0.127") {
+            inst::ui::mainApp->CreateShowDialog("main.net.title"_lang, "main.net.desc"_lang, {"common.ok"_lang}, true);
+            return;
+        }
+        mainApp->ftppage->start();
     }
 
     void MainPage::mtpInstallMenuItem_Click() {
@@ -695,7 +705,7 @@ namespace inst::ui {
     void MainPage::updateMainGridSelection() {
         if (this->selectedMainIndex < 0)
             this->selectedMainIndex = 0;
-        const int maxIndex = (kMainGridCols * kMainGridRows) - 1;
+        const int maxIndex = kMainGridItemCount - 1;
         if (this->selectedMainIndex > maxIndex)
             this->selectedMainIndex = maxIndex;
         const int col = this->selectedMainIndex % kMainGridCols;
@@ -716,7 +726,7 @@ namespace inst::ui {
     }
 
     int MainPage::getMainGridIndexFromTouch(int x, int y) const {
-        for (int i = 0; i < (kMainGridCols * kMainGridRows); i++) {
+        for (int i = 0; i < kMainGridItemCount; i++) {
             const int col = i % kMainGridCols;
             const int row = i / kMainGridCols;
             const int tx = kMainGridStartX + (col * (kMainGridTileWidth + kMainGridGapX));
@@ -811,6 +821,9 @@ namespace inst::ui {
                 this->settingsMenuItem_Click();
                 break;
             case 8:
+                this->ftpMenuItem_Click();
+                break;
+            case 9:
                 this->exitMenuItem_Click();
                 break;
             default:
@@ -855,6 +868,10 @@ namespace inst::ui {
                 desc = "main.info.set"_lang;
                 break;
             case 8:
+                title = "Browse FTP server";
+                desc = "Connect directly to an FTP server, such as a NAS, and browse its\nNSP/NSZ/XCI/XCZ files.";
+                break;
+            case 9:
                 title = "main.menu.exit"_lang;
                 desc = "main.info.exit"_lang;
                 break;
@@ -888,7 +905,7 @@ namespace inst::ui {
             }
         }
         if (Down & (HidNpadButton_Right | HidNpadButton_StickLRight | HidNpadButton_StickRRight)) {
-            if ((this->selectedMainIndex % kMainGridCols) < (kMainGridCols - 1) && this->selectedMainIndex < ((kMainGridCols * kMainGridRows) - 1)) {
+            if ((this->selectedMainIndex % kMainGridCols) < (kMainGridCols - 1) && this->selectedMainIndex < (kMainGridItemCount - 1)) {
                 this->selectedMainIndex++;
                 this->updateMainGridSelection();
             }
@@ -900,8 +917,11 @@ namespace inst::ui {
             }
         }
         if (Down & (HidNpadButton_Down | HidNpadButton_StickLDown | HidNpadButton_StickRDown)) {
-            if (this->selectedMainIndex + kMainGridCols < (kMainGridCols * kMainGridRows)) {
-                this->selectedMainIndex += kMainGridCols;
+            // The last row may be shorter; fall back to its final tile.
+            const int lastIndex = kMainGridItemCount - 1;
+            if ((this->selectedMainIndex / kMainGridCols) < (lastIndex / kMainGridCols)) {
+                const int below = this->selectedMainIndex + kMainGridCols;
+                this->selectedMainIndex = below < lastIndex ? below : lastIndex;
                 this->updateMainGridSelection();
             }
         }

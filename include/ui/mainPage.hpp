@@ -15,6 +15,7 @@ namespace inst::ui {
             void remoteInstallMenuItem_Click();
             void usbInstallMenuItem_Click();
             void hddInstallMenuItem_Click();
+            void ftpMenuItem_Click();
             void mtpInstallMenuItem_Click();
             void backupSaveDataMenuItem_Click();
             void settingsMenuItem_Click();

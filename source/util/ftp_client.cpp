@@ -1,0 +1,272 @@
+#include "util/ftp_client.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <memory>
+#include <mutex>
+#include <curl/curl.h>
+#include "util/config.hpp"
+#include "util/json.hpp"
+
+namespace inst::ftp {
+    namespace {
+        constexpr std::size_t kMaxListingBytes = 16U * 1024U * 1024U;
+        const std::string kProfilePath = inst::config::appDir + "/ftp.json";
+
+        struct CurlDeleter { void operator()(CURL* handle) const { curl_easy_cleanup(handle); } };
+        struct SlistDeleter { void operator()(curl_slist* list) const { curl_slist_free_all(list); } };
+        using CurlHandle = std::unique_ptr<CURL, CurlDeleter>;
+        using CurlSlist = std::unique_ptr<curl_slist, SlistDeleter>;
+
+        bool EnsureCurl()
+        {
+            static std::once_flag once;
+            static bool ok = false;
+            std::call_once(once, [] { ok = curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK; });
+            return ok;
+        }
+
+        struct Buffer {
+            std::string data;
+            std::size_t limit = 0;
+        };
+
+        std::size_t WriteBuffer(char* bytes, std::size_t size, std::size_t count, void* userData)
+        {
+            auto& buffer = *static_cast<Buffer*>(userData);
+            const std::size_t length = size * count;
+            if (length > buffer.limit - buffer.data.size()) return 0;
+            buffer.data.append(bytes, length);
+            return length;
+        }
+
+        int CheckCancel(void* userData, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+        {
+            return static_cast<const std::atomic<bool>*>(userData)->load() ? 1 : 0;
+        }
+
+        Status Fail(const std::string& message) { return {false, false, message}; }
+
+        Status Describe(CURLcode code, const char* detail, const std::atomic<bool>& cancel)
+        {
+            if (code == CURLE_OK) return {true, false, ""};
+            if (code == CURLE_ABORTED_BY_CALLBACK || cancel.load()) return {false, true, "Canceled."};
+            switch (code) {
+                case CURLE_COULDNT_RESOLVE_HOST:
+                    return Fail("Server name not found. Check the address, or use the NAS IP address.");
+                case CURLE_COULDNT_CONNECT:
+                    return Fail("Could not connect. Check the address and port, and that FTP is enabled on the NAS.");
+                case CURLE_OPERATION_TIMEDOUT:
+                case CURLE_FTP_ACCEPT_TIMEOUT:
+                    return Fail("The server did not respond in time. Check the network and the NAS firewall (passive FTP ports).");
+                case CURLE_LOGIN_DENIED:
+                    return Fail("Login denied. Check the username and password, and that the account may use FTP.");
+                case CURLE_REMOTE_ACCESS_DENIED:
+                    return Fail("The folder does not exist, or this account has no access to it.");
+                case CURLE_REMOTE_FILE_NOT_FOUND:
+                    return Fail("The file does not exist, or this account may not read it.");
+                case CURLE_USE_SSL_FAILED:
+                    return Fail("The server does not accept FTPS. Enable FTP over TLS on the NAS, or set Security to FTP.");
+                case CURLE_SSL_CONNECT_ERROR:
+                    return Fail("The secure connection could not be established.");
+                default: {
+                    std::string message = curl_easy_strerror(code);
+                    if (detail != nullptr && detail[0] != '\0') message += ": " + std::string(detail);
+                    return Fail(message);
+                }
+            }
+        }
+
+        // Owns everything curl keeps pointers to for the duration of a request.
+        class Request {
+        public:
+            Request(const Profile& profile, const std::string& path, bool directory, std::size_t limit, const std::atomic<bool>& cancel)
+                : cancel_(cancel)
+            {
+                buffer_.limit = limit;
+                if (!EnsureCurl()) return;
+                const std::string url = BuildUrl(profile.host, profile.port, path, directory);
+                if (url.empty()) return;
+                // Ask for UTF-8 names; '*' ignores servers without the command.
+                quote_.reset(curl_slist_append(nullptr, "*OPTS UTF8 ON"));
+                handle_.reset(curl_easy_init());
+                if (!handle_) return;
+                Set(CURLOPT_URL, url.c_str());
+                Set(CURLOPT_PROTOCOLS, static_cast<long>(CURLPROTO_FTP));
+                Set(CURLOPT_PROXY, "");
+                if (!profile.username.empty()) {
+                    Set(CURLOPT_USERNAME, profile.username.c_str());
+                    Set(CURLOPT_PASSWORD, profile.password.c_str());
+                }
+                if (quote_) Set(CURLOPT_QUOTE, quote_.get());
+                Set(CURLOPT_FTP_FILEMETHOD, static_cast<long>(CURLFTPMETHOD_SINGLECWD));
+                // Reuse the control address: a NAS may advertise an unreachable one.
+                Set(CURLOPT_FTP_SKIP_PASV_IP, 1L);
+                if (profile.useTls) {
+                    // Require TLS for commands and data; never fall back to plain FTP.
+                    // NAS certificates are normally self-signed, so, as for existing
+                    // Remote requests, the certificate itself is not verified.
+                    Set(CURLOPT_USE_SSL, static_cast<long>(CURLUSESSL_ALL));
+                    Set(CURLOPT_SSL_VERIFYPEER, 0L);
+                    Set(CURLOPT_SSL_VERIFYHOST, 0L);
+                }
+                Set(CURLOPT_NOSIGNAL, 1L);
+                Set(CURLOPT_CONNECTTIMEOUT_MS, 10000L);
+                Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 20L);
+                Set(CURLOPT_LOW_SPEED_LIMIT, 1L);
+                Set(CURLOPT_LOW_SPEED_TIME, 20L);
+                Set(CURLOPT_ERRORBUFFER, error_);
+                Set(CURLOPT_NOPROGRESS, 0L);
+                Set(CURLOPT_XFERINFOFUNCTION, CheckCancel);
+                Set(CURLOPT_XFERINFODATA, const_cast<std::atomic<bool>*>(&cancel_));
+                Set(CURLOPT_WRITEFUNCTION, WriteBuffer);
+                Set(CURLOPT_WRITEDATA, &buffer_);
+                ready_ = true;
+            }
+
+            template<class T> void Set(CURLoption option, T value) { curl_easy_setopt(handle_.get(), option, value); }
+            bool Ready() const { return ready_; }
+            CURLcode Perform()
+            {
+                buffer_.data.clear();
+                error_[0] = '\0';
+                return curl_easy_perform(handle_.get());
+            }
+            Status Result(CURLcode code) const { return Describe(code, error_, cancel_); }
+            const std::string& Data() const { return buffer_.data; }
+
+        private:
+            const std::atomic<bool>& cancel_;
+            Buffer buffer_;
+            char error_[CURL_ERROR_SIZE] = {};
+            CurlSlist quote_;
+            CurlHandle handle_; // Destroyed first: curl still references the members above.
+            bool ready_ = false;
+        };
+
+        bool HasContainerMagic(const std::string& name, const std::vector<std::uint8_t>& head)
+        {
+            const auto dot = name.rfind('.');
+            const bool cartridge = dot != std::string::npos && dot + 1 < name.size() && (name[dot + 1] == 'x' || name[dot + 1] == 'X');
+            const std::size_t offset = cartridge ? 0x100 : 0;
+            const char* magic = cartridge ? "HEAD" : "PFS0";
+            return head.size() >= offset + 4 && std::memcmp(head.data() + offset, magic, 4) == 0;
+        }
+    }
+
+    Status ListDirectory(const Profile& profile, const std::string& path, std::vector<Entry>& entries, const std::atomic<bool>& cancel)
+    {
+        entries.clear();
+        Request request(profile, path, true, kMaxListingBytes, cancel);
+        if (!request.Ready()) return Fail("Invalid server address, port or folder.");
+
+        // MLSD is unambiguous; fall back to LIST for servers that reject it.
+        request.Set(CURLOPT_CUSTOMREQUEST, "MLSD");
+        CURLcode code = request.Perform();
+        Listing listing;
+        if (code == CURLE_OK) {
+            listing = ParseMlsd(request.Data());
+        }
+        if (code == CURLE_FTP_COULDNT_RETR_FILE || (code == CURLE_OK && listing.entries.empty() && listing.unparsedLines > 0)) {
+            request.Set(CURLOPT_CUSTOMREQUEST, static_cast<char*>(nullptr));
+            code = request.Perform();
+            if (code == CURLE_OK) listing = ParseUnixList(request.Data());
+        }
+        const Status status = request.Result(code);
+        if (!status.ok) return status;
+        if (listing.entries.empty() && listing.unparsedLines > 0)
+            return Fail("The server returned a folder listing in an unsupported format.");
+        entries = std::move(listing.entries);
+        SortEntries(entries);
+        return status;
+    }
+
+    Status ReadRange(const Profile& profile, const std::string& path, std::uint64_t offset, std::size_t size,
+        std::vector<std::uint8_t>& data, const std::atomic<bool>& cancel)
+    {
+        data.clear();
+        if (size == 0) return {true, false, ""};
+        Request request(profile, path, false, size, cancel);
+        if (!request.Ready()) return Fail("Invalid server address, port or file path.");
+        const std::string range = std::to_string(offset) + "-" + std::to_string(offset + size - 1);
+        request.Set(CURLOPT_RANGE, range.c_str());
+        const Status status = request.Result(request.Perform());
+        if (!status.ok) return status;
+        if (request.Data().size() != size)
+            return Fail("The server returned " + std::to_string(request.Data().size()) + " of " + std::to_string(size) + " requested bytes.");
+        data.assign(request.Data().begin(), request.Data().end());
+        return status;
+    }
+
+    Status TestRandomAccess(const Profile& profile, const std::string& path, std::uint64_t fileSize,
+        RandomAccessReport& report, const std::atomic<bool>& cancel)
+    {
+        report = {};
+        constexpr std::uint64_t kHeadSize = 1024U * 1024U;
+        constexpr std::uint64_t kSampleSize = 64U * 1024U;
+        if (fileSize < 2) return Fail("The file is too small to test.");
+
+        const std::size_t headSize = static_cast<std::size_t>(std::min(fileSize, kHeadSize));
+        std::vector<std::uint8_t> head;
+        Status status = ReadRange(profile, path, 0, headSize, head, cancel);
+        if (!status.ok) return status;
+        report.containerRecognized = HasContainerMagic(BaseName(path), head);
+
+        // The same bytes must come back when requested by offset. This catches
+        // servers that ignore the restart position and send from the beginning.
+        const std::size_t middle = headSize / 2;
+        const std::size_t sampleSize = std::min<std::size_t>(headSize - middle, kSampleSize);
+        std::vector<std::uint8_t> sample;
+        status = ReadRange(profile, path, middle, sampleSize, sample, cancel);
+        if (!status.ok) return status;
+        if (!std::equal(sample.begin(), sample.end(), head.begin() + middle))
+            return Fail("The server ignored the requested file position.");
+
+        // The end of the file covers offsets beyond 4 GB on large files.
+        const std::size_t tailSize = static_cast<std::size_t>(std::min(fileSize, kSampleSize));
+        report.testedOffset = fileSize - tailSize;
+        return ReadRange(profile, path, report.testedOffset, tailSize, sample, cancel);
+    }
+
+    Profile LoadProfile()
+    {
+        Profile profile;
+        try {
+            std::ifstream file(kProfilePath);
+            if (!file) return profile;
+            const nlohmann::json j = nlohmann::json::parse(file);
+            profile.host = NormalizeHost(j.value("host", ""));
+            profile.port = j.value("port", 21);
+            if (profile.port < 1 || profile.port > 65535) profile.port = 21;
+            profile.username = j.value("username", "");
+            profile.password = j.value("password", "");
+            profile.path = NormalizePath(j.value("path", "/"));
+            profile.useTls = j.value("useTls", false);
+        } catch (...) {
+            return {};
+        }
+        return profile;
+    }
+
+    bool SaveProfile(const Profile& profile)
+    {
+        try {
+            const nlohmann::json j = {
+                {"host", profile.host},
+                {"port", profile.port},
+                {"username", profile.username},
+                {"password", profile.password},
+                {"path", profile.path},
+                {"useTls", profile.useTls}
+            };
+            const std::string text = j.dump(4);
+            std::ofstream file(kProfilePath, std::ios::out | std::ios::trunc);
+            file << text << std::endl;
+            return file.good();
+        } catch (...) {
+            return false;
+        }
+    }
+}

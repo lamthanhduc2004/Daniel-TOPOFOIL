@@ -9,6 +9,8 @@ test:
 	$(OUT)-save-data
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include file_selection_tests.cpp -o $(OUT)-selection
 	$(OUT)-selection
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include ftp_listing_tests.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp
+	$(OUT)-ftp
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include ui_dispatcher_tests.cpp -o $(OUT)-ui
 	$(OUT)-ui
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include install_queue_tests.cpp -o $(OUT)-queue

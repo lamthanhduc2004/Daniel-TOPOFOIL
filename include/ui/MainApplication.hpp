@@ -10,6 +10,7 @@
 #include "ui/sdInstPage.hpp"
 #include "ui/usbInstPage.hpp"
 #include "ui/hddInstPage.hpp"
+#include "ui/ftpPage.hpp"
 #include "ui/instPage.hpp"
 #include "ui/optionsPage.hpp"
 
@@ -41,6 +42,7 @@ namespace inst::ui {
             sdInstPage::Ref sdinstPage;
             usbInstPage::Ref usbinstPage;
             hddInstPage::Ref hddinstPage;
+            ftpPage::Ref ftppage;
             instPage::Ref instpage;
             optionsPage::Ref optionspage;
         private:

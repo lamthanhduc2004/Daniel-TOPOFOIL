@@ -144,6 +144,12 @@ Missing or corrupt images and invalid individual colors fall back to the existin
 - Preset/custom modes are applied across network requests (downloads, Remote, and save sync).
 - `httpUserAgent` is used when `httpUserAgentMode` is `custom`.
 
+## FTP browser
+
+- Open **Browse FTP server** from the main menu to connect directly to an FTP server, such as a NAS, without an intermediary server. Enter the server IP address or name, port, username, password, and start folder. **Test connection** checks the values without saving them; **Save and connect** stores them in `sdmc:/switch/CyberFoil/ftp.json` and opens the start folder.
+- The browser lists folders and NSP/NSZ/XCI/XCZ files. NAS metadata folders such as `@eaDir` and `#recycle` are hidden. Select a file and choose **Test partial read** to check that the server can send any part of it. Installing from FTP is not available yet.
+- Plain FTP sends the password unencrypted, so use it only on a trusted home network with a read-only account. **Security** can be set to FTPS (explicit TLS); the server certificate is not verified. The password is stored as plain text on the SD card.
+
 ## Installation controls
 
 - The USB SSD/HDD browser hides dot-prefixed files and folders by default, including macOS `._` sidecar files and `.Trashes`, plus Windows metadata names `$RECYCLE.BIN`, `System Volume Information`, `desktop.ini`, and `Thumbs.db` (matched case-insensitively). Press **−** or tap **Show hidden / Hide hidden** in the bottom bar to toggle visibility. Show hidden reveals filtered folders and installable files; `.ini` and `.db` files remain excluded by the installable-file extension filter. The preference is saved and is also available in **Settings > General > Show hidden files on USB drives**. Hidden entries are excluded from Select All and new install selections while hiding is enabled.

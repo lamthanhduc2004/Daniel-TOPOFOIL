@@ -196,6 +196,10 @@ namespace inst::ui {
             this->optionspage = optionsPage::New();
             this->optionspage->SetOnInput(std::bind(&optionsPage::onInput, this->optionspage.get(), std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4));
             break;
+        case 8:
+            this->ftppage = ftpPage::New();
+            this->ftppage->SetOnInput(std::bind(&ftpPage::onInput, this->ftppage.get(), std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4));
+            break;
         }
     }
 
@@ -203,7 +207,7 @@ namespace inst::ui {
         if (!IsUiThread()) throw std::logic_error("Layouts must be recreated on the UI thread");
         if (this->optionspage) this->optionspage->stopDiscoveryWorker();
         if (this->remoteinstPage) this->remoteinstPage->stopIconDownloadWorker();
-        for (int step = 0; step < 8; ++step) this->CreateLayoutStep(step);
+        for (int step = 0; step < 9; ++step) this->CreateLayoutStep(step);
     }
 
     void MainApplication::ShowThemeLoading() {
@@ -259,7 +263,7 @@ namespace inst::ui {
             if (this->optionspage) this->optionspage->stopDiscoveryWorker();
             if (this->remoteinstPage) this->remoteinstPage->stopIconDownloadWorker();
             inst::theme::Load(inst::config::appDir, inst::config::themeFile);
-        } else if (this->themeReloadStage <= 8) {
+        } else if (this->themeReloadStage <= 9) {
             // Create one layout per frame so the spinner can animate between stages.
             this->CreateLayoutStep(this->themeReloadStage - 1);
         } else {
@@ -272,7 +276,7 @@ namespace inst::ui {
             return;
         }
         ++this->themeReloadStage;
-        this->themeLoadingProgress->SetWidth(400 * this->themeReloadStage / 9);
+        this->themeLoadingProgress->SetWidth(400 * this->themeReloadStage / 10);
     }
 
     void MainApplication::OnLoad() {
@@ -784,6 +788,7 @@ namespace inst::ui {
             applyAll(this->sdinstPage);
             applyAll(this->usbinstPage);
             applyAll(this->hddinstPage);
+            applyAll(this->ftppage);
             applyAll(this->instpage);
             applyAll(this->optionspage);
         });
