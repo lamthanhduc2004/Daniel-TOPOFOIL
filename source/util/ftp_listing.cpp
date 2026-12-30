@@ -100,6 +100,7 @@ namespace inst::ftp {
         // Installable-looking names are treated as files, the rest as folders.
         void ApplySymlink(Entry& entry)
         {
+            entry.isSymlink = true;
             entry.isDirectory = !IsInstallableName(entry.name);
             entry.hasSize = false;
             entry.size = 0;
@@ -195,6 +196,8 @@ namespace inst::ftp {
                     symlink = value.rfind("os.unix=slink", 0) == 0 || value.rfind("os.unix=symlink", 0) == 0;
                 } else if (key == "size") {
                     out.hasSize = ParseSize(value, out.size);
+                } else if (key == "modify" && !HasControlCharacter(value)) {
+                    out.modified = value;
                 }
             }
             if (!hasType) return false;

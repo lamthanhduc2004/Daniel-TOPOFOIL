@@ -13,6 +13,8 @@ namespace inst::ftp {
         bool isDirectory = false;
         bool hasSize = false;
         std::uint64_t size = 0;
+        bool isSymlink = false;
+        std::string modified; // Only sent by machine listings.
     };
 
     struct Listing {

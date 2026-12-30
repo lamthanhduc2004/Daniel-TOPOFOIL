@@ -147,6 +147,7 @@ Missing or corrupt images and invalid individual colors fall back to the existin
 ## FTP browser
 
 - Open **Browse FTP server** from the main menu to connect directly to an FTP server, such as a NAS, without an intermediary server. Enter the server IP address or name, port, username, password, and start folder. **Test connection** checks the values without saving them; **Save and connect** stores them in `sdmc:/switch/CyberFoil/ftp.json` and opens the start folder.
+- **Y Sync list** scans the start folder and all its subfolders and saves the list of files to `sdmc:/switch/CyberFoil/ftp_library.txt`. From then on the FTP page opens from that list immediately, even while the server is off. The list is refreshed only when you sync again; a canceled or failed sync keeps the previous list. It belongs to one server, port, username, and start folder; changing any of them returns to live browsing until the next sync. Only file details are stored, not the files.
 - The browser lists folders and NSP/NSZ/XCI/XCZ files. NAS metadata folders such as `@eaDir` and `#recycle` are hidden. Select a file and choose **Test partial read** to check that the server can send any part of it. Installing from FTP is not available yet.
 - Plain FTP sends the password unencrypted, so use it only on a trusted home network with a read-only account. **Security** can be set to FTPS (explicit TLS); the server certificate is not verified. The password is stored as plain text on the SD card.
 

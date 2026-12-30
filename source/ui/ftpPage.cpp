@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstdlib>
+#include <ctime>
 #include <exception>
 #include "ui/MainApplication.hpp"
 #include "ui/ftpPage.hpp"
@@ -17,7 +18,7 @@ namespace inst::ui {
         enum FormRow { RowHost, RowPort, RowUser, RowPassword, RowPath, RowSecurity, RowTest, RowConnect };
 
         const char* kFormHints = "\uE0E0 Edit/Select    \uE0E3 Clear field    \uE0E1 Back";
-        const char* kBrowserHints = "\uE0E0 Open/Details    \uE0E3 Refresh    \uE0E2 Connection    \uE0E1 Back";
+        const char* kBrowserHints = "\uE0E0 Open/Details    \uE0E3 Sync list    \uE0E2 Connection    \uE0E1 Back";
         const char* kBusyHints = "\uE0E1 Cancel";
 
         // Dialogs do not wrap text on their own.
@@ -42,6 +43,16 @@ namespace inst::ui {
                 start = end + 1;
             }
             return wrapped;
+        }
+
+        std::string FormatDate(std::int64_t unixTime)
+        {
+            const std::time_t value = static_cast<std::time_t>(unixTime);
+            std::tm local{};
+            char text[32];
+            if (value <= 0 || localtime_r(&value, &local) == nullptr || std::strftime(text, sizeof(text), "%Y-%m-%d %H:%M", &local) == 0)
+                return "unknown date";
+            return text;
         }
 
         void ShowMessage(const std::string& title, const std::string& text)
@@ -165,7 +176,36 @@ namespace inst::ui {
             this->showForm();
             return;
         }
-        this->startOperation(Task::Browse, this->profile, this->profile.path, "Connecting to " + this->profile.host + "...");
+        this->openProfile();
+    }
+
+    // The saved list needs no network, so it opens at once and with the NAS off.
+    void ftpPage::openProfile() {
+        this->usingLibrary = inst::ftp::LibraryMatches(this->library, this->profile);
+        if (!this->usingLibrary) {
+            inst::ftp::Library saved;
+            if (inst::ftp::LoadLibrary(saved) && inst::ftp::LibraryMatches(saved, this->profile)) {
+                this->library = std::move(saved);
+                this->usingLibrary = true;
+            }
+        }
+        if (this->usingLibrary) this->openFolder(this->library.root);
+        else this->startOperation(Task::Browse, this->profile, this->profile.path, "Connecting to " + this->profile.host + "...");
+    }
+
+    std::string ftpPage::topPath() const {
+        return this->usingLibrary ? this->library.root : "/";
+    }
+
+    void ftpPage::openFolder(const std::string& path, const std::string& selectName) {
+        if (!this->usingLibrary) {
+            this->startOperation(Task::Browse, this->profile, path, "Loading " + path + "...", 0, selectName);
+            return;
+        }
+        this->currentPath = path;
+        this->entries = inst::ftp::ListLibraryFolder(this->library, path);
+        this->browserLoaded = true;
+        this->drawBrowser(selectName);
     }
 
     void ftpPage::showForm() {
@@ -192,10 +232,13 @@ namespace inst::ui {
 
     void ftpPage::drawBrowser(const std::string& selectName) {
         this->view = View::Browser;
-        this->setHeading(this->profile.host + ": " + this->currentPath + (this->entries.empty() ? "  (empty)" : ""));
+        const std::string state = this->usingLibrary
+            ? std::to_string(this->library.files.size()) + " files, synced " + FormatDate(this->library.syncedAt)
+            : std::string("live, not synced");
+        this->setHeading(inst::ftp::Ellipsize(this->currentPath, 40) + "  (" + state + (this->entries.empty() ? ", empty" : "") + ")");
         this->setHints(kBrowserHints);
         this->menu->ClearItems();
-        const bool hasParent = this->currentPath != "/";
+        const bool hasParent = this->currentPath != this->topPath();
         if (hasParent) this->addRow("..", "folder-upload.png");
         int selected = 0;
         for (std::size_t i = 0; i < this->entries.size(); i++) {
@@ -275,8 +318,7 @@ namespace inst::ui {
     }
 
     void ftpPage::openParent() {
-        const std::string parent = inst::ftp::ParentPath(this->currentPath);
-        this->startOperation(Task::Browse, this->profile, parent, "Loading " + parent + "...", 0, inst::ftp::BaseName(this->currentPath));
+        this->openFolder(inst::ftp::ParentPath(this->currentPath), inst::ftp::BaseName(this->currentPath));
     }
 
     void ftpPage::activate(int index) {
@@ -291,14 +333,14 @@ namespace inst::ui {
                 this->browserLoaded = false;
                 if (!inst::ftp::SaveProfile(this->profile))
                     ShowMessage("FTP connection", "The settings could not be saved to the SD card.\nThey will be used until the app closes.");
-                this->startOperation(Task::Browse, this->profile, this->profile.path, "Connecting to " + this->profile.host + "...");
+                this->openProfile();
             } else {
                 this->editField(index);
             }
             return;
         }
 
-        if (this->currentPath != "/") {
+        if (this->currentPath != this->topPath()) {
             if (index == 0) {
                 this->openParent();
                 return;
@@ -310,7 +352,7 @@ namespace inst::ui {
         const inst::ftp::Entry entry = this->entries[index];
         const std::string path = inst::ftp::JoinPath(this->currentPath, entry.name);
         if (entry.isDirectory) {
-            this->startOperation(Task::Browse, this->profile, path, "Loading " + path + "...");
+            this->openFolder(path);
             return;
         }
         const std::string details = WrapText(entry.name) + "\n\nSize: " +
@@ -345,6 +387,8 @@ namespace inst::ui {
                 try {
                     if (op->task == Task::TestFile)
                         op->status = inst::ftp::TestRandomAccess(op->profile, op->path, op->fileSize, op->report, op->cancel);
+                    else if (op->task == Task::Sync)
+                        op->status = inst::ftp::SyncLibrary(op->profile, op->library, op->unreadableFolders, op->progress, op->cancel);
                     else
                         op->status = inst::ftp::ListDirectory(op->profile, op->path, op->entries, op->cancel);
                 } catch (const std::exception& e) {
@@ -360,6 +404,7 @@ namespace inst::ui {
             return;
         }
         this->operation = std::move(next);
+        this->shownProgress.clear();
         this->menu->SetVisible(false);
         this->setHeading(heading);
         this->setHints(kBusyHints);
@@ -367,7 +412,20 @@ namespace inst::ui {
 
     // Runs once per frame while this page is shown.
     void ftpPage::pollOperation() {
-        if (!this->operation || !this->operation->done.load(std::memory_order_acquire)) return;
+        if (!this->operation) return;
+        if (!this->operation->done.load(std::memory_order_acquire)) {
+            if (this->operation->task != Task::Sync || this->operation->cancel) return;
+            const auto& progress = this->operation->progress;
+            const int retry = progress.retry;
+            std::string text = std::to_string(progress.folders) + " folders, " + std::to_string(progress.files) + " files. ";
+            text += retry > 0 ? "No reply, retry " + std::to_string(retry) + "/3: " : "Reading ";
+            text += inst::ftp::Ellipsize(progress.Folder(), 44);
+            if (text != this->shownProgress) {
+                this->shownProgress = text;
+                this->setHeading(text);
+            }
+            return;
+        }
         // Detach first: dialogs below render frames and re-enter this function.
         const std::unique_ptr<Operation> finished = std::move(this->operation);
         finished->worker.join();
@@ -375,6 +433,10 @@ namespace inst::ui {
 
         if (finished->task == Task::Browse) {
             this->finishBrowse(*finished);
+            return;
+        }
+        if (finished->task == Task::Sync) {
+            this->finishSync(*finished);
             return;
         }
 
@@ -424,6 +486,43 @@ namespace inst::ui {
             ShowMessage("FTP error", WrapText(finished.status.error));
     }
 
+    void ftpPage::finishSync(Operation& finished) {
+        if (!finished.status.ok) {
+            this->drawBrowser("");
+            if (!finished.status.canceled)
+                ShowMessage("Sync failed", WrapText(finished.status.error) +
+                    "\n\nFolder: " + inst::ftp::Ellipsize(finished.progress.Folder(), 58) +
+                    "\nFolders read before: " + std::to_string(finished.progress.folders) +
+                    (finished.status.detail.empty() ? "" : "\n" + WrapText(inst::ftp::Ellipsize(finished.status.detail, 200))) +
+                    (this->usingLibrary ? "\n\nThe previous list was kept." : ""));
+            return;
+        }
+        const bool firstSync = !this->usingLibrary;
+        const auto changes = inst::ftp::CompareLibraries(this->library, finished.library);
+        this->library = std::move(finished.library);
+        this->usingLibrary = true;
+        const bool saved = inst::ftp::SaveLibrary(this->library);
+
+        // Stay in the same folder, or in its nearest parent that still has files.
+        std::string path = this->currentPath;
+        while (path != this->library.root && inst::ftp::ListLibraryFolder(this->library, path).empty()) {
+            const std::string parent = inst::ftp::ParentPath(path);
+            path = parent == path ? this->library.root : parent;
+        }
+        const std::string prefix = this->library.root == "/" ? "/" : this->library.root + "/";
+        if (path != this->library.root && path.compare(0, prefix.size(), prefix) != 0) path = this->library.root;
+        this->openFolder(path);
+
+        std::string text = "Files in the list: " + std::to_string(this->library.files.size());
+        if (!firstSync)
+            text += "\nNew: " + std::to_string(changes.added) + "\nRemoved: " + std::to_string(changes.removed) + "\nChanged: " + std::to_string(changes.changed);
+        if (finished.unreadableFolders > 0)
+            text += "\nFolders without access, skipped: " + std::to_string(finished.unreadableFolders);
+        if (!saved)
+            text += "\n\nThe list could not be saved to the SD card.\nIt will be lost when the app closes.";
+        ShowMessage("Sync complete", text);
+    }
+
     void ftpPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
         (void)Up;
         (void)Held;
@@ -464,13 +563,13 @@ namespace inst::ui {
 
         if (Down & HidNpadButton_B) {
             if (this->view == View::Form && this->browserLoaded) this->drawBrowser("");
-            else if (this->view == View::Browser && this->currentPath != "/" && this->currentPath != this->profile.path) this->openParent();
+            else if (this->view == View::Browser && this->currentPath != this->topPath() && this->currentPath != this->profile.path) this->openParent();
             else mainApp->LoadLayout(mainApp->mainPage);
             return;
         }
         if (Down & HidNpadButton_Y) {
             if (this->view == View::Form) this->clearField(this->menu->GetSelectedIndex());
-            else this->startOperation(Task::Browse, this->profile, this->currentPath, "Loading " + this->currentPath + "...");
+            else this->startOperation(Task::Sync, this->profile, this->profile.path, "Syncing " + this->profile.path + "...");
             return;
         }
         if ((Down & HidNpadButton_X) && this->view == View::Browser) {

@@ -8,11 +8,12 @@
 #include <pu/Plutonium>
 #include "ui/bottomHint.hpp"
 #include "util/ftp_client.hpp"
+#include "util/ftp_library.hpp"
 
 using namespace pu::ui::elm;
 namespace inst::ui {
-    // Connects straight to an FTP server and browses it. Installing from FTP is
-    // not part of this page yet.
+    // Browses an FTP server: from the saved list when there is one, otherwise
+    // live. Installing from FTP is not part of this page yet.
     class ftpPage : public pu::ui::Layout
     {
         public:
@@ -44,7 +45,7 @@ namespace inst::ui {
             Rectangle::Ref batteryCap;
         private:
             enum class View { Form, Browser };
-            enum class Task { Browse, TestConnection, TestFile };
+            enum class Task { Browse, TestConnection, TestFile, Sync };
             // Written by the worker before done is set, read by the UI afterwards.
             struct Operation {
                 Task task = Task::Browse;
@@ -55,6 +56,9 @@ namespace inst::ui {
                 inst::ftp::Status status;
                 std::vector<inst::ftp::Entry> entries;
                 inst::ftp::RandomAccessReport report;
+                inst::ftp::Library library;
+                std::size_t unreadableFolders = 0;
+                inst::ftp::ScanProgress progress;
                 std::atomic<bool> cancel{false};
                 std::atomic<bool> done{false};
                 std::thread worker;
@@ -64,6 +68,9 @@ namespace inst::ui {
             inst::ftp::Profile profile;  // Used by the browser.
             inst::ftp::Profile draft;    // Edited by the form.
             bool browserLoaded = false;
+            inst::ftp::Library library;
+            bool usingLibrary = false;   // The browser shows the saved list, not live folders.
+            std::string shownProgress;
             std::string currentPath = "/";
             std::vector<inst::ftp::Entry> entries;
             std::unique_ptr<Operation> operation;
@@ -91,10 +98,14 @@ namespace inst::ui {
             bool validateDraft();
             void activate(int index);
             void openParent();
+            std::string topPath() const;
+            void openProfile();
+            void openFolder(const std::string& path, const std::string& selectName = "");
             void startOperation(Task task, const inst::ftp::Profile& target, const std::string& path,
                 const std::string& heading, std::uint64_t fileSize = 0, const std::string& selectName = "");
             void pollOperation();
             void finishBrowse(Operation& finished);
+            void finishSync(Operation& finished);
             void stopWorker();
     };
 }

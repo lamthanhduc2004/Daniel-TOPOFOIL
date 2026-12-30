@@ -49,7 +49,7 @@ namespace inst::ftp {
 
         Status Fail(const std::string& message) { return {false, false, message}; }
 
-        Status Describe(CURLcode code, const char* detail, const std::atomic<bool>& cancel)
+        Status Classify(CURLcode code, const char* detail, const std::atomic<bool>& cancel)
         {
             if (code == CURLE_OK) return {true, false, ""};
             if (code == CURLE_ABORTED_BY_CALLBACK || cancel.load()) return {false, true, "Canceled."};
@@ -64,7 +64,7 @@ namespace inst::ftp {
                 case CURLE_LOGIN_DENIED:
                     return Fail("Login denied. Check the username and password, and that the account may use FTP.");
                 case CURLE_REMOTE_ACCESS_DENIED:
-                    return Fail("The folder does not exist, or this account has no access to it.");
+                    return {false, false, "The folder does not exist, or this account has no access to it.", true};
                 case CURLE_REMOTE_FILE_NOT_FOUND:
                     return Fail("The file does not exist, or this account may not read it.");
                 case CURLE_USE_SSL_FAILED:
@@ -79,21 +79,29 @@ namespace inst::ftp {
             }
         }
 
+        Status Describe(CURLcode code, const char* detail, const std::atomic<bool>& cancel)
+        {
+            Status status = Classify(code, detail, cancel);
+            if (status.ok || status.canceled) return status;
+            // A server at its connection limit may also refuse a login that worked before.
+            status.transient = !status.accessDenied && code != CURLE_REMOTE_FILE_NOT_FOUND && code != CURLE_USE_SSL_FAILED;
+            status.detail = "curl " + std::to_string(static_cast<int>(code));
+            if (detail != nullptr && detail[0] != '\0') status.detail += ": " + std::string(detail);
+            return status;
+        }
+
         // Owns everything curl keeps pointers to for the duration of a request.
         class Request {
         public:
-            Request(const Profile& profile, const std::string& path, bool directory, std::size_t limit, const std::atomic<bool>& cancel)
-                : cancel_(cancel)
+            Request(const Profile& profile, std::size_t limit, const std::atomic<bool>& cancel)
+                : host_(profile.host), port_(profile.port), cancel_(cancel)
             {
                 buffer_.limit = limit;
                 if (!EnsureCurl()) return;
-                const std::string url = BuildUrl(profile.host, profile.port, path, directory);
-                if (url.empty()) return;
                 // Ask for UTF-8 names; '*' ignores servers without the command.
                 quote_.reset(curl_slist_append(nullptr, "*OPTS UTF8 ON"));
                 handle_.reset(curl_easy_init());
                 if (!handle_) return;
-                Set(CURLOPT_URL, url.c_str());
                 Set(CURLOPT_PROTOCOLS, static_cast<long>(CURLPROTO_FTP));
                 Set(CURLOPT_PROXY, "");
                 if (!profile.username.empty()) {
@@ -113,7 +121,7 @@ namespace inst::ftp {
                     Set(CURLOPT_SSL_VERIFYHOST, 0L);
                 }
                 Set(CURLOPT_NOSIGNAL, 1L);
-                Set(CURLOPT_CONNECTTIMEOUT_MS, 10000L);
+                Set(CURLOPT_CONNECTTIMEOUT_MS, 15000L);
                 Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 20L);
                 Set(CURLOPT_LOW_SPEED_LIMIT, 1L);
                 Set(CURLOPT_LOW_SPEED_TIME, 20L);
@@ -128,16 +136,41 @@ namespace inst::ftp {
 
             template<class T> void Set(CURLoption option, T value) { curl_easy_setopt(handle_.get(), option, value); }
             bool Ready() const { return ready_; }
+            // The connection is kept, so the next target needs no new login.
+            bool SetTarget(const std::string& path, bool directory)
+            {
+                if (!ready_) return false;
+                const std::string url = BuildUrl(host_, port_, path, directory);
+                if (url.empty()) return false;
+                Set(CURLOPT_URL, url.c_str());
+                return true;
+            }
             CURLcode Perform()
             {
                 buffer_.data.clear();
                 error_[0] = '\0';
                 return curl_easy_perform(handle_.get());
             }
+            // A busy NAS, or one waking its disks, can be silent for a long time.
+            // curl also counts the login time against the data connection limit.
+            void AllowSlowReplies()
+            {
+                Set(CURLOPT_CONNECTTIMEOUT_MS, 45000L);
+                Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 45L);
+                Set(CURLOPT_LOW_SPEED_TIME, 45L);
+            }
+            long ResponseCode() const
+            {
+                long response = 0;
+                curl_easy_getinfo(handle_.get(), CURLINFO_RESPONSE_CODE, &response);
+                return response;
+            }
             Status Result(CURLcode code) const { return Describe(code, error_, cancel_); }
             const std::string& Data() const { return buffer_.data; }
 
         private:
+            std::string host_;
+            int port_;
             const std::atomic<bool>& cancel_;
             Buffer buffer_;
             char error_[CURL_ERROR_SIZE] = {};
@@ -156,23 +189,54 @@ namespace inst::ftp {
         }
     }
 
-    Status ListDirectory(const Profile& profile, const std::string& path, std::vector<Entry>& entries, const std::atomic<bool>& cancel)
+    struct DirectoryLister::State {
+        Request request;
+        bool useList = false; // The server rejected MLSD.
+    };
+
+    DirectoryLister::DirectoryLister(const Profile& profile, const std::atomic<bool>& cancel)
+        : state(new State{Request(profile, kMaxListingBytes, cancel)}) {}
+    DirectoryLister::~DirectoryLister() = default;
+
+    void DirectoryLister::AllowSlowReplies()
+    {
+        if (this->state->request.Ready()) this->state->request.AllowSlowReplies();
+    }
+
+    Status DirectoryLister::List(const std::string& path, std::vector<Entry>& entries)
     {
         entries.clear();
-        Request request(profile, path, true, kMaxListingBytes, cancel);
-        if (!request.Ready()) return Fail("Invalid server address, port or folder.");
+        Request& request = this->state->request;
+        if (!request.SetTarget(path, true)) return Fail("Invalid server address, port or folder.");
 
         // MLSD is unambiguous; fall back to LIST for servers that reject it.
-        request.Set(CURLOPT_CUSTOMREQUEST, "MLSD");
-        CURLcode code = request.Perform();
+        CURLcode code = CURLE_OK;
         Listing listing;
-        if (code == CURLE_OK) {
-            listing = ParseMlsd(request.Data());
+        if (!this->state->useList) {
+            request.Set(CURLOPT_CUSTOMREQUEST, "MLSD");
+            code = request.Perform();
+            if (code == CURLE_OK) listing = ParseMlsd(request.Data());
         }
-        if (code == CURLE_FTP_COULDNT_RETR_FILE || (code == CURLE_OK && listing.entries.empty() && listing.unparsedLines > 0)) {
+        // A 4xx reply only means "not now", so it says nothing about MLSD support.
+        const bool rejected = code == CURLE_FTP_COULDNT_RETR_FILE && request.ResponseCode() / 100 != 4;
+        if (this->state->useList || rejected || (code == CURLE_OK && listing.entries.empty() && listing.unparsedLines > 0)) {
             request.Set(CURLOPT_CUSTOMREQUEST, static_cast<char*>(nullptr));
             code = request.Perform();
-            if (code == CURLE_OK) listing = ParseUnixList(request.Data());
+            if (code == CURLE_OK) {
+                listing = ParseUnixList(request.Data());
+                this->state->useList = true;
+            }
+        }
+        // Some servers let an account enter a folder but refuse to list it.
+        // 4xx replies are temporary, such as no free data port or too many users.
+        if (code == CURLE_FTP_COULDNT_RETR_FILE) {
+            Status refused = request.Result(code);
+            if (!refused.canceled) {
+                refused.transient = request.ResponseCode() / 100 == 4;
+                refused.accessDenied = !refused.transient;
+                refused.error = refused.transient ? "The server is busy and could not send the folder list." : "The server refused to list this folder.";
+            }
+            return refused;
         }
         const Status status = request.Result(code);
         if (!status.ok) return status;
@@ -183,13 +247,18 @@ namespace inst::ftp {
         return status;
     }
 
+    Status ListDirectory(const Profile& profile, const std::string& path, std::vector<Entry>& entries, const std::atomic<bool>& cancel)
+    {
+        return DirectoryLister(profile, cancel).List(path, entries);
+    }
+
     Status ReadRange(const Profile& profile, const std::string& path, std::uint64_t offset, std::size_t size,
         std::vector<std::uint8_t>& data, const std::atomic<bool>& cancel)
     {
         data.clear();
         if (size == 0) return {true, false, ""};
-        Request request(profile, path, false, size, cancel);
-        if (!request.Ready()) return Fail("Invalid server address, port or file path.");
+        Request request(profile, size, cancel);
+        if (!request.SetTarget(path, false)) return Fail("Invalid server address, port or file path.");
         const std::string range = std::to_string(offset) + "-" + std::to_string(offset + size - 1);
         request.Set(CURLOPT_RANGE, range.c_str());
         const Status status = request.Result(request.Perform());

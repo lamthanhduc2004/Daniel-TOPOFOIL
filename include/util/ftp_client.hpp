@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include "util/ftp_listing.hpp"
@@ -20,11 +21,27 @@ namespace inst::ftp {
         bool ok = false;
         bool canceled = false;
         std::string error;
+        bool accessDenied = false; // The folder is missing or not readable.
+        bool transient = false;    // Trying again on a new connection may help.
+        std::string detail = {};   // Technical reason, for error reports.
     };
 
     struct RandomAccessReport {
         bool containerRecognized = false;
         std::uint64_t testedOffset = 0;
+    };
+
+    // Lists several folders over one connection. Same rules as the calls below;
+    // the profile and cancel flag must outlive it.
+    class DirectoryLister {
+    public:
+        DirectoryLister(const Profile& profile, const std::atomic<bool>& cancel);
+        ~DirectoryLister();
+        Status List(const std::string& path, std::vector<Entry>& entries);
+        void AllowSlowReplies();
+    private:
+        struct State;
+        std::unique_ptr<State> state;
     };
 
     // All calls block and must run off the UI thread. Setting cancel to true

@@ -487,10 +487,7 @@ namespace inst::ui {
     }
 
     void MainPage::ftpMenuItem_Click() {
-        if (inst::util::getIPAddress() == "1.0.0.127") {
-            inst::ui::mainApp->CreateShowDialog("main.net.title"_lang, "main.net.desc"_lang, {"common.ok"_lang}, true);
-            return;
-        }
+        // The saved list also opens without a network connection.
         mainApp->ftppage->start();
     }
 
