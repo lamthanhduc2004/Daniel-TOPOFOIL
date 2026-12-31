@@ -466,6 +466,7 @@ namespace inst::ui {
         if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { showQueue(); }); return; }
         mainApp->remoteinstPage->endQueueAddMode();
         mainApp->sdinstPage->endQueueAddMode(); mainApp->hddinstPage->endQueueAddMode();
+        mainApp->ftppage->endQueueAddMode();
         mainApp->instpage->queueBrowserOpen = false;
         mainApp->instpage->refreshQueue(); mainApp->LoadLayout(mainApp->instpage);
     }

@@ -128,6 +128,16 @@ namespace inst::diag {
             return failure;
         }
 
+        // Checked before the keywords below, which could match the server's reply.
+        const std::string ftpPrefix = "ftp transfer failed: ";
+        const auto ftpError = lower.find(ftpPrefix);
+        if (ftpError != std::string::npos) {
+            failure.category = "FTP transfer error";
+            failure.summary = "[ERROR] The file could not be downloaded from the FTP server.";
+            failure.recommendation = errorText.substr(ftpError + ftpPrefix.size());
+            return failure;
+        }
+
         if (ContainsAny(lower, {"signature", "master key", "key mismatch", "failed to import ticket", "ticket / cert", "tik", "cert", "rights id"})) {
             failure.category = "Signature/Keys issue";
             failure.summary = "[ERROR] Missing required keys or invalid signatures.";

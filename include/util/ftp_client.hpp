@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -38,7 +39,37 @@ namespace inst::ftp {
         DirectoryLister(const Profile& profile, const std::atomic<bool>& cancel);
         ~DirectoryLister();
         Status List(const std::string& path, std::vector<Entry>& entries);
+        // Asks for all folders at once and reports those that were received
+        // completely, which are none when the server does not support it. False
+        // when the answer made no sense and nothing of it should be used.
+        bool ListTree(const std::string& root, const std::function<void(TreeFolder&&)>& onFolder);
+        // Plain LIST from now on: its dates differ from those of MLSD.
+        void UseList();
         void AllowSlowReplies();
+    private:
+        struct State;
+        std::unique_ptr<State> state;
+    };
+
+    // Receives downloaded bytes in order. Returning false stops the transfer.
+    using Sink = std::function<bool(const std::uint8_t* data, std::size_t size)>;
+
+    struct StreamControl {
+        std::vector<int> waitsMs; // Pauses before automatic retries.
+        std::function<bool()> canceled;
+        std::function<void(int retry)> onRetry;
+        // Asked once the automatic retries are used up; true starts them again.
+        std::function<bool(const Status& status)> confirmRetry;
+    };
+
+    // Reads parts of one file and resumes after connection losses. Use from one
+    // thread at a time.
+    class RangeReader {
+    public:
+        RangeReader(const Profile& profile, const std::string& path, const StreamControl& control);
+        ~RangeReader();
+        Status Stream(std::uint64_t offset, std::uint64_t size, const Sink& sink);
+        Status Read(std::uint64_t offset, void* buffer, std::size_t size);
     private:
         struct State;
         std::unique_ptr<State> state;

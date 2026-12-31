@@ -1,6 +1,7 @@
 #include "util/ftp_listing.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <limits>
 #include <utility>
@@ -154,6 +155,10 @@ namespace inst::ftp {
                     out.isDirectory = type == 'd';
                     out.hasSize = type == '-';
                     out.size = out.hasSize ? size : 0;
+                    if (out.isDirectory) {
+                        out.modified = "L:";
+                        for (std::size_t j = i + 1; j <= last; j++) out.modified += (j > i + 1 ? " " : "") + tokens[j].text;
+                    }
                 }
                 if (out.name == "." || out.name == "..") {
                     ignored = true;
@@ -248,6 +253,106 @@ namespace inst::ftp {
 
     Listing ParseMlsd(const std::string& body) { return ParseLines(body, ParseMlsdLine); }
     Listing ParseUnixList(const std::string& body) { return ParseLines(body, ParseUnixLine); }
+
+    RecursiveListParser::RecursiveListParser(const std::string& root, std::function<void(TreeFolder&&)> onFolder)
+        : top(NormalizePath(root)), report(std::move(onFolder)), known{top}
+    {
+        this->current.folder.path = this->top;
+    }
+
+    bool RecursiveListParser::Feed(const char* data, std::size_t size)
+    {
+        this->rest.append(data, size);
+        std::size_t start = 0;
+        for (std::size_t end; !this->failed && (end = this->rest.find('\n', start)) != std::string::npos; start = end + 1) {
+            std::string line = this->rest.substr(start, end - start);
+            while (!line.empty() && line.back() == '\r') line.pop_back();
+            this->failed = !this->ParseLine(line);
+        }
+        this->rest.erase(0, start);
+        // No name is this long; do not collect something else without end.
+        if (this->rest.size() > 64U * 1024U) this->failed = true;
+        return !this->failed;
+    }
+
+    bool RecursiveListParser::ParseLine(const std::string& line)
+    {
+        if (line.empty()) {
+            this->afterBlank = true;
+            return true;
+        }
+        const bool mayStart = this->afterBlank;
+        this->afterBlank = false;
+        Entry entry;
+        bool ignored = false;
+        if (ParseUnixLine(line, entry, ignored)) {
+            // The output may end early, in the middle of the last folder that has
+            // entries. Empty ones can also mean that a folder is not readable.
+            if (this->current.folder.entries.empty() && !this->held.folder.entries.empty()) {
+                if (this->held.clean) this->report(std::move(this->held.folder));
+                this->held = {};
+            }
+            if (entry.isDirectory && !entry.isSymlink) this->known.insert(JoinPath(this->current.folder.path, entry.name));
+            this->current.folder.entries.push_back(std::move(entry));
+            return true;
+        }
+        if (ignored) return true;
+        if (!mayStart || line.back() != ':') {
+            this->current.clean = false;
+            return true;
+        }
+        std::string name = line.substr(0, line.size() - 1);
+        if (name.rfind("./", 0) == 0) name.erase(0, 2);
+        const std::string path = name == "." || name.empty() ? this->top : name.front() == '/' ? NormalizePath(name) : JoinPath(this->top, name);
+        // Paths written in an unexpected way must not end up in the list.
+        if (path == this->top && (this->started || !this->current.folder.entries.empty())) return false;
+        if (this->known.erase(path) == 0) return false;
+        this->started = true;
+        if (!this->current.folder.entries.empty()) this->held = std::move(this->current);
+        this->current = {};
+        this->current.folder.path = path;
+        return true;
+    }
+
+    bool IsSettledDate(const std::string& modified, std::int64_t now)
+    {
+        using namespace std::chrono;
+        const auto number = [&](std::size_t start, std::size_t length) {
+            int value = 0;
+            for (std::size_t i = start; i < start + length; i++) {
+                if (i >= modified.size() || !IsDigit(modified[i])) return -1;
+                value = value * 10 + (modified[i] - '0');
+            }
+            return value;
+        };
+        const sys_days today = floor<days>(sys_seconds{seconds{now}});
+        year_month_day date{};
+        if (modified.rfind("L:", 0) != 0) {
+            // 20240131235959
+            if (number(0, 14 < modified.size() ? 14 : modified.size()) == -1 || modified.size() < 14) return false;
+            date = year{number(0, 4)} / month{static_cast<unsigned>(number(4, 2))} / day{static_cast<unsigned>(number(6, 2))};
+        } else if (modified.size() > 12 && modified[6] == '-') {
+            // L:2024-01-31 23:59
+            date = year{number(2, 4)} / month{static_cast<unsigned>(number(7, 2))} / day{static_cast<unsigned>(number(10, 2))};
+        } else {
+            // L:Jan 31 2024 or, for recent dates, L:Jan 31 23:59
+            const auto first = modified.find(' ');
+            const auto second = modified.find(' ', first == std::string::npos ? first : first + 1);
+            if (second == std::string::npos) return false;
+            static const std::string months = "janfebmaraprmayjunjulaugsepoctnovdec";
+            const auto month_ = months.find(Lower(modified.substr(2, first - 2)));
+            if (month_ == std::string::npos) return false;
+            const month_day monthDay = month{static_cast<unsigned>(month_ / 3 + 1)} / day{static_cast<unsigned>(number(first + 1, second - first - 1))};
+            const std::string last = modified.substr(second + 1);
+            if (IsYear(last)) {
+                date = year{number(second + 1, 4)} / monthDay;
+            } else {
+                date = year_month_day{today}.year() / monthDay;
+                if (date.ok() && sys_days{date} > today + days{2}) date = (date.year() - years{1}) / monthDay;
+            }
+        }
+        return date.ok() && today - sys_days{date} > days{2};
+    }
 
     void SortEntries(std::vector<Entry>& entries)
     {

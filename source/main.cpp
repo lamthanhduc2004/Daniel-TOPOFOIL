@@ -30,6 +30,7 @@ int main(int argc, char* argv[])
         }
         main->Prepare();
         main->ShowWithFadeIn();
+        main->ftppage->stopBackgroundWork();
         if (updateThread.joinable()) {
             updateThread.join();
         }

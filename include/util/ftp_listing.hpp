@@ -2,6 +2,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -14,7 +16,9 @@ namespace inst::ftp {
         bool hasSize = false;
         std::uint64_t size = 0;
         bool isSymlink = false;
-        std::string modified; // Only sent by machine listings.
+        // As sent by the server. Plain LIST only fills it in for folders, as "L:"
+        // and the text of the date.
+        std::string modified;
     };
 
     struct Listing {
@@ -25,6 +29,37 @@ namespace inst::ftp {
     // RFC 3659 machine listing, and the "ls -l" style output of plain LIST.
     Listing ParseMlsd(const std::string& body);
     Listing ParseUnixList(const std::string& body);
+
+    struct TreeFolder {
+        std::string path;
+        std::vector<Entry> entries;
+    };
+    // Reads the output of "LIST -R" as it arrives. Not every server supports it
+    // and some cut it short, so only folders that are certainly complete are
+    // reported; the caller has to list the others.
+    class RecursiveListParser {
+    public:
+        RecursiveListParser(const std::string& root, std::function<void(TreeFolder&&)> onFolder);
+        // False when this is not a recursive listing of root.
+        bool Feed(const char* data, std::size_t size);
+    private:
+        struct Block { TreeFolder folder; bool clean = true; };
+        bool ParseLine(const std::string& line);
+        std::string top;
+        std::function<void(TreeFolder&&)> report;
+        std::set<std::string> known; // Folders that a parent has listed and that have not started.
+        std::string rest;
+        Block current;
+        Block held;                  // Complete as soon as a later folder has entries.
+        bool started = false;
+        bool afterBlank = true;
+        bool failed = false;
+    };
+
+    // True when a folder date is at least two days old, whatever the time zone of
+    // the server. Only then can the date show every later change, because files may
+    // still be growing in a folder that was changed recently.
+    bool IsSettledDate(const std::string& modified, std::int64_t now);
 
     // Folders first, then case-insensitive by name.
     void SortEntries(std::vector<Entry>& entries);

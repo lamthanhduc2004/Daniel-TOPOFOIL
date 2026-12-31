@@ -13,6 +13,10 @@ test:
 	$(OUT)-ftp
 	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_library_tests.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-library
 	$(OUT)-ftp-library $(OUT)-ftp-library.txt
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include ftp_transfer_tests.cpp $(ROOT)/source/util/ftp_transfer.cpp -o $(OUT)-ftp-transfer
+	$(OUT)-ftp-transfer
+	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_titles_tests.cpp $(ROOT)/source/util/ftp_titles.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-titles
+	$(OUT)-ftp-titles
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include ui_dispatcher_tests.cpp -o $(OUT)-ui
 	$(OUT)-ui
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include install_queue_tests.cpp -o $(OUT)-queue

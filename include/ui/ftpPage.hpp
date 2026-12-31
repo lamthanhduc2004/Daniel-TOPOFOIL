@@ -1,6 +1,7 @@
 #pragma once
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <memory>
 #include <string>
 #include <thread>
@@ -13,7 +14,7 @@
 using namespace pu::ui::elm;
 namespace inst::ui {
     // Browses an FTP server: from the saved list when there is one, otherwise
-    // live. Installing from FTP is not part of this page yet.
+    // live. Selected files are installed straight from the server.
     class ftpPage : public pu::ui::Layout
     {
         public:
@@ -22,6 +23,11 @@ namespace inst::ui {
             PU_SMART_CTOR(ftpPage)
             void start();
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);
+            // Browsing for more files while an installation is running.
+            void beginQueueAddMode();
+            void endQueueAddMode();
+            // The network must stay up until this has returned.
+            void stopBackgroundWork();
             pu::ui::elm::Menu::Ref menu;
             TextBlock::Ref pageInfoText;
             Image::Ref titleImage;
@@ -57,8 +63,11 @@ namespace inst::ui {
                 std::vector<inst::ftp::Entry> entries;
                 inst::ftp::RandomAccessReport report;
                 inst::ftp::Library library;
+                inst::ftp::Library previous; // Lets a scan skip unchanged folders.
                 std::size_t unreadableFolders = 0;
                 inst::ftp::ScanProgress progress;
+                std::shared_ptr<inst::ftp::ScanCache> cache;
+                std::chrono::steady_clock::time_point startedAt = std::chrono::steady_clock::now();
                 std::atomic<bool> cancel{false};
                 std::atomic<bool> done{false};
                 std::thread worker;
@@ -70,10 +79,33 @@ namespace inst::ui {
             bool browserLoaded = false;
             inst::ftp::Library library;
             bool usingLibrary = false;   // The browser shows the saved list, not live folders.
-            std::string shownProgress;
             std::string currentPath = "/";
             std::vector<inst::ftp::Entry> entries;
-            std::unique_ptr<Operation> operation;
+            std::vector<inst::ftp::LibraryFile> selectedFiles; // Kept while changing folders.
+            std::string searchQuery;     // Not empty: entries are search results.
+            std::string searchReturnPath;
+            std::vector<inst::ftp::Entry> searchReturnEntries; // The live folder to return to.
+            std::size_t searchTotal = 0;
+            bool showTitles = true;      // Titles instead of file names.
+            struct Place { std::string path; std::string query; std::string returnPath; std::vector<inst::ftp::LibraryFile> selection; std::vector<inst::ftp::Entry> entries; };
+            bool queueAddMode = false;
+            Place queueSavedPlace;
+            Image::Ref coverImage;
+            TextBlock::Ref detailText;
+            std::string detailPath;      // File the panel describes, or about to.
+            bool detailShown = false;
+            std::chrono::steady_clock::time_point detailSince{};
+            std::unique_ptr<Operation> operation; // Blocks the page until it is done.
+            std::unique_ptr<Operation> scan;      // Refreshes the list in the background.
+            bool scanManual = false;     // Asked for by the user, who wants to see the result.
+            bool scanFailed = false;
+            bool scanStarted = false;    // For this connection, since the app was opened.
+            inst::ftp::Library partial;  // What scans have found while there is no complete list.
+            inst::ftp::Library unfinished; // The same for the next scan, also after a restart.
+            std::shared_ptr<inst::ftp::ScanCache> cache = std::make_shared<inst::ftp::ScanCache>();
+            std::map<std::string, pu::ui::elm::MenuItem::Ref> rowTemplates; // By icon.
+            bool handlingInput = false;  // Dialogs keep drawing frames; the list must not change below them.
+            std::string shownHeading;
             BottomHintTouchState bottomHintTouch;
             std::vector<BottomHintSegment> bottomHintSegments;
             TextBlock::Ref butText;
@@ -97,6 +129,16 @@ namespace inst::ui {
             void clearField(int index);
             bool validateDraft();
             void activate(int index);
+            const inst::ftp::Entry* entryAt(int index) const;
+            bool isSelected(const std::string& path) const;
+            void toggleSelection(const inst::ftp::Entry& entry);
+            void showOptions();
+            void startInstall();
+            void startSearch();
+            void showSearch(const std::string& query, const std::string& selectName = "");
+            void leaveSearch();
+            void setPanelVisible(bool visible);
+            void updatePanel();
             void openParent();
             std::string topPath() const;
             void openProfile();
@@ -106,6 +148,16 @@ namespace inst::ui {
             void pollOperation();
             void finishBrowse(Operation& finished);
             void finishSync(Operation& finished);
-            void stopWorker();
+            static void runOperation(Operation& op);
+            std::string browserHeading() const;
+            void startScan(bool manual);
+            void stopScan();
+            void forgetScan();
+            void pollScan();
+            void askScan();
+            void keepPartial();
+            void keepUnfinished(Operation& ended);
+            void showLiveFolder(const std::string& path, std::vector<inst::ftp::Entry> listed, const std::string& selectName);
+            std::string nearestFolder(std::string path) const;
     };
 }

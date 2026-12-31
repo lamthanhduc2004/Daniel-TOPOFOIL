@@ -125,6 +125,62 @@ static void TestText()
     EQ(Ellipsize("\xC3\xB2\xC3\xB2\xC3\xB2\xC3\xB2\xC3\xB2", 4), "\xC3\xB2...");
 }
 
+static std::vector<TreeFolder> ParseRecursiveList(const std::string& body, const std::string& root)
+{
+    // Arrives in pieces that end anywhere.
+    for (std::size_t piece : {body.size() + 1, std::size_t{7}}) {
+        std::vector<TreeFolder> folders;
+        RecursiveListParser parser(root, [&](TreeFolder&& folder) { folders.push_back(std::move(folder)); });
+        bool ok = true;
+        for (std::size_t at = 0; ok && at < body.size(); at += piece) ok = parser.Feed(body.data() + at, std::min(piece, body.size() - at));
+        if (!ok) folders.clear();
+        if (piece == 7) return folders;
+    }
+    return {};
+}
+
+static void TestSettledDates()
+{
+    const std::int64_t now = 1768478400; // 2026-01-15 12:00 UTC
+    for (const char* date : {"20260101000000", "20251231235959.123", "L:Jan 10 09:30", "L:Dec 20 23:00", "L:Mar 1 2024", "L:2026-01-10 08:00"})
+        CHECK(IsSettledDate(date, now));
+    for (const char* date : {"20260114120000", "20260115120000", "20270101000000", "L:Jan 14 09:30", "L:Jan 16 01:00", "L:Jan 1 2030", "L:2026-01-15 08:00",
+        "", "L:", "L:Jan", "L:Foo 1 2024", "2026", "20261399000000", "garbage-garbage", "L:2026-xx-10 08:00", "L:Jan 99 2024"})
+        CHECK(!IsSettledDate(date, now));
+    // A console whose clock was never set must not trust anything recent.
+    CHECK(!IsSettledDate("20260101000000", 0));
+    const auto list = ParseUnixList("drwxr-xr-x 2 u g 4096 Jan  1  2024 A\n-rw-r--r-- 1 u g 5 Jan  1 2024 a.nsp\n");
+    CHECK(list.entries.size() == 2 && list.entries[0].modified == "L:Jan 1 2024" && list.entries[1].modified.empty());
+}
+
+static void TestRecursiveList()
+{
+    const std::string d = "drwxr-xr-x 2 u g 4096 Jan  1 2024 ";
+    const std::string f = "-rw-r--r-- 1 u g 5 Jan  1 2024 ";
+    const std::string rootBody = "total 8\r\n" + d + "RPG\r\n" + d + "Empty: x\r\n" + f + "a.nsp\r\n";
+    const std::string rest = "\r\n%RPG:\r\ntotal 4\r\n" + d + "Sub\r\n" + f + "b c.nsp\r\n\r\n%Empty: x:\r\ntotal 0\r\n\r\n%RPG/Sub:\r\n" + f + "last.nsp\r\n";
+    const auto with = [&](const std::string& head, const std::string& prefix) {
+        std::string body = head + rootBody + rest;
+        for (std::size_t at; (at = body.find('%')) != std::string::npos;) body.replace(at, 1, prefix);
+        return ParseRecursiveList(body, "/games");
+    };
+    // The spellings used by different servers.
+    for (const auto& folders : {with("", ""), with(".:\r\n", "./"), with("/games:\r\n", "/games/"), with("\r\n.:\r\n", "")}) {
+        // Without the empty folder and the last one, which could be cut short.
+        CHECK(folders.size() == 2);
+        if (folders.size() != 2) continue;
+        CHECK(folders[0].path == "/games" && folders[0].entries.size() == 3);
+        CHECK(folders[1].path == "/games/RPG" && folders[1].entries.size() == 2 && folders[1].entries[1].name == "b c.nsp");
+    }
+    CHECK(with("", "/other/").empty());                               // Not below the root.
+    CHECK(ParseRecursiveList(rootBody, "/games").empty());            // The server ignored -R.
+    CHECK(ParseRecursiveList("", "/games").empty());
+    CHECK(ParseRecursiveList("ls: -R: No such file\r\n", "/games").empty());
+    // Unknown lines make a folder unusable, not the others.
+    const auto partly = ParseRecursiveList(d + "A\n" + d + "B\n\n./A:\n" + f + "a.nsp\n?? damaged\n\n./B:\n" + f + "b.nsp\n", "/");
+    CHECK(partly.size() == 1 && partly[0].path == "/");
+}
+
 int main()
 {
     TestMlsd();
@@ -133,6 +189,8 @@ int main()
     TestPaths();
     TestUrls();
     TestText();
+    TestRecursiveList();
+    TestSettledDates();
     if (failures) return EXIT_FAILURE;
     std::cout << "ftp listing tests passed\n";
 }

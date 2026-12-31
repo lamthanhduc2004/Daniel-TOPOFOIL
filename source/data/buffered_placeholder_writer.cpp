@@ -113,8 +113,9 @@ namespace tin::data
         size_t sizeToWriteToPlaceholder = std::min(m_totalDataSize - m_sizeWrittenToPlaceholder, BUFFER_SEGMENT_DATA_SIZE);
         m_writer.write(m_currentSegmentToWritePtr->data, sizeToWriteToPlaceholder);
 
-        m_currentSegmentToWritePtr->isFinalized = false;
+        // Reset the offset first: clearing the flag hands the segment to the reader thread.
         m_currentSegmentToWritePtr->writeOffset = 0;
+        m_currentSegmentToWritePtr->isFinalized = false;
         m_currentSegmentToWrite = (m_currentSegmentToWrite + 1) % NUM_BUFFER_SEGMENTS;
         m_currentSegmentToWritePtr = &m_bufferSegments[m_currentSegmentToWrite];
         m_sizeWrittenToPlaceholder += sizeToWriteToPlaceholder;

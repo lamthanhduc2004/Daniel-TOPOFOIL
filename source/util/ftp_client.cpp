@@ -8,6 +8,7 @@
 #include <mutex>
 #include <curl/curl.h>
 #include "util/config.hpp"
+#include "util/ftp_transfer.hpp"
 #include "util/json.hpp"
 
 namespace inst::ftp {
@@ -129,9 +130,16 @@ namespace inst::ftp {
                 Set(CURLOPT_NOPROGRESS, 0L);
                 Set(CURLOPT_XFERINFOFUNCTION, CheckCancel);
                 Set(CURLOPT_XFERINFODATA, const_cast<std::atomic<bool>*>(&cancel_));
+                ReceiveListing();
+                ready_ = true;
+            }
+
+            // The normal state: replies are collected in memory.
+            void ReceiveListing()
+            {
+                Set(CURLOPT_CUSTOMREQUEST, static_cast<char*>(nullptr));
                 Set(CURLOPT_WRITEFUNCTION, WriteBuffer);
                 Set(CURLOPT_WRITEDATA, &buffer_);
-                ready_ = true;
             }
 
             template<class T> void Set(CURLoption option, T value) { curl_easy_setopt(handle_.get(), option, value); }
@@ -247,6 +255,30 @@ namespace inst::ftp {
         return status;
     }
 
+    void DirectoryLister::UseList() { this->state->useList = true; }
+
+    bool DirectoryLister::ListTree(const std::string& root, const std::function<void(TreeFolder&&)>& onFolder)
+    {
+        Request& request = this->state->request;
+        if (!request.SetTarget(root, true)) return false;
+        RecursiveListParser parser(root, onFolder);
+        curl_write_callback write = [](char* bytes, std::size_t size, std::size_t count, void* userData) -> std::size_t {
+            return static_cast<RecursiveListParser*>(userData)->Feed(bytes, size * count) ? size * count : 0;
+        };
+        request.Set(CURLOPT_CUSTOMREQUEST, "LIST -R");
+        request.Set(CURLOPT_WRITEFUNCTION, write);
+        request.Set(CURLOPT_WRITEDATA, &parser);
+        // It may take minutes as long as data arrives. Some servers read many
+        // folders before they send anything.
+        request.Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 90L);
+        request.Set(CURLOPT_LOW_SPEED_TIME, 90L);
+        const CURLcode code = request.Perform();
+        request.ReceiveListing();
+        request.AllowSlowReplies();
+        // What arrived before a lost connection is still good.
+        return code != CURLE_WRITE_ERROR;
+    }
+
     Status ListDirectory(const Profile& profile, const std::string& path, std::vector<Entry>& entries, const std::atomic<bool>& cancel)
     {
         return DirectoryLister(profile, cancel).List(path, entries);
@@ -267,6 +299,97 @@ namespace inst::ftp {
             return Fail("The server returned " + std::to_string(request.Data().size()) + " of " + std::to_string(size) + " requested bytes.");
         data.assign(request.Data().begin(), request.Data().end());
         return status;
+    }
+
+    struct RangeReader::State {
+        Profile profile;
+        std::string path;
+        StreamControl control;
+        std::atomic<bool> stop{false};
+        std::unique_ptr<Request> request;
+        bool connected = false; // The server has sent data before.
+        const Sink* sink = nullptr;
+
+        static std::size_t Write(char* bytes, std::size_t size, std::size_t count, void* userData)
+        {
+            const std::size_t length = size * count;
+            return (*static_cast<State*>(userData)->sink)(reinterpret_cast<const std::uint8_t*>(bytes), length) ? length : 0;
+        }
+
+        static int Progress(void* userData, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+        {
+            auto& state = *static_cast<State*>(userData);
+            if (state.control.canceled && state.control.canceled()) state.stop = true;
+            return state.stop.load() ? 1 : 0;
+        }
+
+        Status Fetch(std::uint64_t offset, std::uint64_t size, const Sink& target)
+        {
+            const bool reuse = this->request != nullptr;
+            if (!reuse) {
+                this->request = std::make_unique<Request>(this->profile, 0, this->stop);
+                if (!this->request->SetTarget(this->path, false)) {
+                    this->request.reset();
+                    return Fail("Invalid server address, port or file path.");
+                }
+                this->request->Set(CURLOPT_WRITEFUNCTION, &State::Write);
+                this->request->Set(CURLOPT_WRITEDATA, this);
+                this->request->Set(CURLOPT_XFERINFOFUNCTION, &State::Progress);
+                this->request->Set(CURLOPT_XFERINFODATA, this);
+                if (this->connected) this->request->AllowSlowReplies();
+            }
+            const std::string range = std::to_string(offset) + "-" + std::to_string(offset + size - 1);
+            this->request->Set(CURLOPT_RANGE, range.c_str());
+            bool gotData = false;
+            const Sink counting = [&](const std::uint8_t* data, std::size_t length) {
+                gotData = true;
+                return target(data, length);
+            };
+            this->sink = &counting;
+            const CURLcode code = this->request->Perform();
+            this->sink = nullptr;
+            Status status = this->request->Result(code);
+            if (gotData) this->connected = true;
+            if (status.ok) return status;
+            // Never continue on a connection in an unknown state.
+            this->request.reset();
+            if (code == CURLE_FTP_COULDNT_USE_REST || code == CURLE_BAD_DOWNLOAD_RESUME) {
+                status.transient = false;
+                status.error = code == CURLE_BAD_DOWNLOAD_RESUME
+                    ? "The file on the server is smaller than expected. It may have changed."
+                    : "The server cannot send a file from the middle, so it cannot be used for installing.";
+            }
+            // A wrong password stays wrong, but a busy server may refuse a later login.
+            if (code == CURLE_LOGIN_DENIED && !this->connected) status.transient = false;
+            return status;
+        }
+    };
+
+    RangeReader::RangeReader(const Profile& profile, const std::string& path, const StreamControl& control)
+        : state(new State{})
+    {
+        this->state->profile = profile;
+        this->state->path = path;
+        this->state->control = control;
+    }
+    RangeReader::~RangeReader() = default;
+
+    Status RangeReader::Stream(std::uint64_t offset, std::uint64_t size, const Sink& sink)
+    {
+        this->state->stop = false;
+        return StreamResumable(offset, size, [this](std::uint64_t from, std::uint64_t count, const Sink& target) {
+            return this->state->Fetch(from, count, target);
+        }, sink, this->state->control);
+    }
+
+    Status RangeReader::Read(std::uint64_t offset, void* buffer, std::size_t size)
+    {
+        auto* output = static_cast<std::uint8_t*>(buffer);
+        return this->Stream(offset, size, [&output](const std::uint8_t* data, std::size_t length) {
+            std::memcpy(output, data, length);
+            output += length;
+            return true;
+        });
     }
 
     Status TestRandomAccess(const Profile& profile, const std::string& path, std::uint64_t fileSize,

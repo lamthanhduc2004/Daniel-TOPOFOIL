@@ -3,7 +3,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <algorithm>
+#include <chrono>
 #include <iostream>
+#include <stdexcept>
+#include <thread>
 #include <map>
 
 using namespace inst::ftp;
@@ -55,7 +59,7 @@ static void TestFormat()
         CHECK(!ParseLibrary(text.substr(0, i), kept) && kept.files.size() == 3);
     }
     CHECK(!ParseLibrary(text + "x\n", r));
-    CHECK(!ParseLibrary("TOPOFOIL-FTP-LIBRARY\t2\n" + text.substr(text.find('\n') + 1), r));
+    CHECK(!ParseLibrary("TOPOFOIL-FTP-LIBRARY\t3\n" + text.substr(text.find('\n') + 1), r));
 }
 
 static void TestMatchingAndChanges()
@@ -113,6 +117,7 @@ static void TestScan()
     CHECK(files.size() == 2 && files[0].path == "/g/sub/a.xcz" && files[1].path == "/g/z.nsp");
     CHECK(unreadable == 1 && progress.folders == 2 && progress.files == 2);
     CHECK(!ScanFolders("/missing", lister, files, unreadable, progress, cancel).ok);
+    CHECK(progress.Found().size() == 2);
 
     // A lost connection must fail the whole scan, not look like removed files.
     const auto flaky = [&](const std::string& path, std::vector<Entry>& entries) -> Status {
@@ -175,12 +180,136 @@ static void TestStorage(const std::string& file)
     clean();
 }
 
+static void TestScanHelpers()
+{
+    // 200 folders with one file each; every tenth folder is not readable.
+    const FolderLister lister = [](const std::string& path, std::vector<Entry>& entries) -> Status {
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+        if (path == "/g") {
+            for (int i = 0; i < 200; i++) entries.push_back(Dir("d" + std::to_string(i)));
+            return {true, false, ""};
+        }
+        if (path.back() == '0') return {false, false, "denied", true};
+        entries = {FileEntry("a.nsp")};
+        return {true, false, ""};
+    };
+    std::atomic<int> calls{0};
+    const FolderLister counting = [&](const std::string& path, std::vector<Entry>& entries) { calls++; return lister(path, entries); };
+    // Refused at once, after some folders, or by an exception.
+    const FolderLister refused = [&](const std::string& path, std::vector<Entry>&) -> Status { CHECK(path != "/g"); return {false, false, "too many users"}; };
+    std::atomic<int> left{5};
+    const FolderLister dropped = [&](const std::string& path, std::vector<Entry>& entries) -> Status {
+        return left-- > 0 ? lister(path, entries) : Status{false, false, "connection lost"};
+    };
+    const FolderLister throwing = [](const std::string&, std::vector<Entry>&) -> Status { throw std::runtime_error("memory"); };
+    for (const auto& helpers : std::vector<std::vector<FolderLister>>{{counting}, {refused}, {dropped}, {throwing}, {counting, dropped, throwing}}) {
+        std::vector<LibraryFile> files;
+        std::size_t unreadable = 0;
+        ScanProgress progress;
+        std::atomic<bool> cancel{false};
+        CHECK(ScanFolders("/g", lister, files, unreadable, progress, cancel, helpers).ok);
+        CHECK(files.size() == 180 && unreadable == 20 && progress.files == 180 && progress.Found().size() == 180);
+        CHECK(std::is_sorted(files.begin(), files.end(), [](const auto& a, const auto& b) { return a.path < b.path; }));
+    }
+    CHECK(calls > 0);
+
+    std::vector<LibraryFile> files;
+    std::size_t unreadable = 0;
+    ScanProgress progress;
+    std::atomic<bool> cancel{false};
+    std::atomic<int> seen{0};
+    const FolderLister canceling = [&](const std::string& path, std::vector<Entry>& entries) { if (++seen == 20) cancel = true; return lister(path, entries); };
+    CHECK(ScanFolders("/g", canceling, files, unreadable, progress, cancel, {canceling}).canceled && seen < 30);
+    cancel = false;
+    // A wrong password is not tried a second time.
+    CHECK(!ScanFolders("/g", throwing, files, unreadable, progress, cancel, {counting}).ok);
+}
+
+static void TestIncrementalScan()
+{
+    std::map<std::string, std::vector<Entry>> tree;
+    const auto dated = [](const std::string& name, const std::string& date) { Entry e = Dir(name); e.modified = date; return e; };
+    tree["/g"] = {dated("A", "20250101000000"), dated("A b", "20250101000000"), dated("New", "20260115000000"), dated("Sub", "20250101000000"), dated("Empty", "20250101000000")};
+    tree["/g/A"] = {FileEntry("a.nsp")};
+    tree["/g/A b"] = {FileEntry("ab.nsp")};
+    tree["/g/New"] = {FileEntry("n.nsp")};
+    tree["/g/Sub"] = {dated("DLC", "20250101000000"), FileEntry("s.nsp")};
+    tree["/g/Sub/DLC"] = {FileEntry("d.nsp")};
+    tree["/g/Empty"] = {};
+    std::vector<std::string> read;
+    const auto lister = [&](const std::string& path, std::vector<Entry>& entries) -> Status { read.push_back(path); entries = tree.at(path); return {true, false, ""}; };
+    std::atomic<bool> cancel{false};
+    const auto scan = [&](const Library* previous, std::int64_t now) {
+        Library next = Sample();
+        next.root = "/g";
+        std::size_t unreadable = 0;
+        ScanProgress progress;
+        read.clear();
+        CHECK(ScanFolders("/g", lister, next.files, unreadable, progress, cancel, {}, {previous, &next.folders, now}).ok);
+        CHECK(progress.Found().size() == next.files.size() && progress.folders == next.folders.size());
+        std::sort(read.begin(), read.end());
+        // The next scan starts from the saved copy.
+        Library loaded;
+        CHECK(ParseLibrary(SerializeLibrary(next), loaded) && loaded.folders.size() == next.folders.size());
+        return loaded;
+    };
+    using Paths = std::vector<std::string>;
+    const std::int64_t now = 1768478400; // 2026-01-15 12:00 UTC
+    const Library first = scan(nullptr, now);
+    CHECK(read.size() == 7 && first.files.size() == 5 && first.folders.size() == 7);
+
+    // Recently changed folders and those with subfolders are read again.
+    const Library second = scan(&first, now + 60);
+    CHECK((read == Paths{"/g", "/g/New", "/g/Sub"}));
+    CHECK(second.files.size() == 5 && CompareLibraries(first, second).added + CompareLibraries(first, second).removed == 0);
+
+    // A growing file is noticed, although its folder keeps the date.
+    tree["/g/New"][0].size = 999;
+    const Library later = scan(&second, now + 10 * 86400);
+    CHECK((read == Paths{"/g", "/g/New", "/g/Sub"}));
+    CHECK(CompareLibraries(second, later).changed == 1);
+    scan(&later, now + 10 * 86400);
+    CHECK((read == Paths{"/g", "/g/Sub"}));
+
+    // Added, removed and renamed content.
+    tree["/g/A"].push_back(FileEntry("a2.nsp"));
+    tree["/g"][0].modified = "20260120000000";
+    tree["/g"][1].name = "Renamed";
+    tree["/g/Renamed"] = tree["/g/A b"];
+    tree["/g/Sub/DLC"].clear();
+    tree["/g/Sub"][0].modified = "20260120000000";
+    const Library changed = scan(&later, now + 10 * 86400);
+    CHECK((read == Paths{"/g", "/g/A", "/g/Renamed", "/g/Sub", "/g/Sub/DLC"}));
+    const auto changes = CompareLibraries(later, changed);
+    CHECK(changes.added == 2 && changes.removed == 2);
+    CHECK(CompareLibraries(changed, scan(nullptr, now + 10 * 86400)).added == 0);
+
+    // Helpers must also end when the last folders are skipped.
+    tree["/g"] = {dated("A", "20250101000000"), dated("Renamed", "20250101000000")};
+    const Library flat = scan(nullptr, now);
+    for (int i = 0; i < 200; i++) {
+        std::vector<LibraryFile> files;
+        std::vector<LibraryFolder> folders;
+        std::size_t unreadable = 0;
+        ScanProgress progress;
+        const FolderLister quiet = [&](const std::string& path, std::vector<Entry>& entries) -> Status { entries = tree.at(path); return {true, false, ""}; };
+        CHECK(ScanFolders("/g", quiet, files, unreadable, progress, cancel, {quiet, quiet}, {&flat, &folders, now}).ok && files.size() == 3 && folders.size() == 3);
+    }
+
+    // Lists saved by earlier versions still load.
+    Library old;
+    CHECK(ParseLibrary("TOPOFOIL-FTP-LIBRARY\t1\nhost\tnas\nport\t21\nuser\t\nroot\t/g\nsynced\t5\nfile\t7\t\t/g/a.nsp\nend\t1\n", old));
+    CHECK(old.files.size() == 1 && old.folders.empty() && old.fullScanAt == 0);
+}
+
 int main(int argc, char** argv)
 {
     TestFormat();
     TestMatchingAndChanges();
     TestFolders();
     TestScan();
+    TestScanHelpers();
+    TestIncrementalScan();
     TestRetry();
     if (argc > 1) TestStorage(argv[1]);
     if (failures) return EXIT_FAILURE;
