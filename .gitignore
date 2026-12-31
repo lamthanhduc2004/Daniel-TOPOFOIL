@@ -19,5 +19,6 @@ scripts
 !tests/custom_packs_tests.py
 __pycache__/
 *.sh
+!tools/dev.sh
 *.bat
 *.a
