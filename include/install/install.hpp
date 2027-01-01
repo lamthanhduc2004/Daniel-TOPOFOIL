@@ -34,6 +34,7 @@ extern "C"
 #include "install/simple_filesystem.hpp"
 #include "data/byte_buffer.hpp"
 
+#include "install/file_contents.hpp"
 #include "nx/content_meta.hpp"
 #include "nx/ipc/tin_ipc.h"
 
@@ -46,6 +47,7 @@ namespace tin::install
             bool m_ignoreReqFirmVersion = false;
             bool m_declinedValidation = false;
             bool m_replaceExisting = false;
+            ExtraChoice m_extras;
 
             std::vector<nx::ncm::ContentMeta> m_contentMeta;
             std::vector<NcmContentId> m_sessionInstalledNcas;
@@ -65,6 +67,7 @@ namespace tin::install
             bool IsSessionInstalledNca(const NcmContentId& ncaId) const;
             void TrackSessionInstalledNca(const NcmContentId& ncaId);
             void CleanupSessionInstalledNcas();
+            void LeaveOutExtras(std::vector<std::tuple<nx::ncm::ContentMeta, NcmContentInfo>>& titles);
 
             virtual void InstallContentMetaRecords(tin::data::ByteBuffer& installContentMetaBuf, int i);
             virtual void InstallApplicationRecord(int i);
@@ -76,10 +79,13 @@ namespace tin::install
             // Downloads content again that is already installed. The installed copy
             // stays in place until the new one is complete.
             void ReplaceExisting(bool replace) { m_replaceExisting = replace; }
+            // Which extras to install when the file also contains the game.
+            void ChooseExtras(const ExtraChoice& extras) { m_extras = extras; }
 
             virtual void Prepare();
             virtual void Begin();
 
+            int GetTitleCount() const { return static_cast<int>(m_contentMeta.size()); }
             virtual u64 GetTitleId(int i = 0);
             virtual NcmContentMetaType GetContentMetaType(int i = 0);
     };

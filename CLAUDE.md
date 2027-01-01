@@ -87,6 +87,7 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **New Games/Updates/DLC (nút ZL) dùng chung màn hình với tìm kiếm.** So theo mã và phiên bản trong tên file, nên file không có mã thì không hiện. Game mới xếp theo ngày file trên NAS.
 - **Gọi `RestartFrame()` sau khi vẽ khung hình từ trong `onInput`** (hộp thoại, màn hình cài), nếu không khung cũ bị in chồng.
 - **Dùng `inst::curl::Start()` và `Stop()` thay cho `curl_global_init`.** Trình nạp homebrew giữ nguyên tiến trình khi đổi app, nên dịch vụ nào không đóng thì bị giữ lại mãi.
+- **"Inside XCI" chọn update và DLC nằm chung file XCI/XCZ.** Chỉ biết trong file có gì sau khi mở nó, nên màn hình cài ghi dung lượng "up to". File không chứa game thì luôn cài hết. Lựa chọn được nhớ, và lưu cho từng file trong hàng chờ.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
@@ -96,9 +97,9 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
-Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC (update và DLC mới chỉ xem bằng lệnh `pretend`, vì máy chưa có game nào cần).
+Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC (update và DLC mới chỉ xem bằng lệnh `pretend`, vì máy chưa có game nào cần); cài một file XCI 1,5 GB có game, update và 2 DLC. Ba lựa chọn bỏ bớt update hay DLC mới chỉ chạy bằng `dryrun`.
 
-Chưa được xác nhận trên Switch: cài game có DLC, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
+Chưa được xác nhận trên Switch: cài DLC từ file NSP riêng, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
 
 Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần khi bản thử khởi động lại. Mã này là hết bộ nhớ cho các kết nối tới `ssl`; app không đóng chúng khi thoát. Đã sửa (`inst::curl::Stop`) và đo trên Switch: số `free handles at start` của lệnh `ping` không giảm sau mỗi lần `load`; lệnh `leak` cố ý không đóng thì giảm 4. Nếu số này lại giảm dần thì có dịch vụ khác chưa được đóng.
 
@@ -107,6 +108,6 @@ Kế hoạch, làm giống Tinfoil:
 1. Đợt 1 (màn hình cài, Reinstall, tốc độ tải và ghi) đã xong.
 2. Đợt 2 (hàng chờ: đổi thứ tự, bỏ qua file lỗi và thử lại, nhớ sau khi đóng app) đã xong.
 3. Đợt 3 (New Games, New Updates, New DLC) đã xong.
-4. Tuỳ chọn cho update và DLC nằm trong file XCI.
+4. Đợt 4 (chọn update và DLC nằm trong file XCI) đã xong. Lệnh `dryrun` của bản thử đọc file rồi dừng trước khi cài.
 
 Việc nhỏ có thể làm: chỉ vẽ lại dòng vừa chọn thay vì cả danh sách, và dịch chữ trên trang FTP theo ngôn ngữ của app.

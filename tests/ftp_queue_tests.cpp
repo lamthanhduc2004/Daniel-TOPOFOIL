@@ -26,12 +26,13 @@ int main()
     SavedQueue queue{"nas.example", 2121, "someone", {
         {{"/z.nsp", true, 5000000000ull, ""}, false, false},
         {{"/a [v0].nsz", false, 0, ""}, true, false},
-        {{"/tab\there.xci", true, 7, ""}, false, true}}};
+        {{"/tab\there.xci", true, 7, ""}, false, true, false, true}}};
     const std::string text = SerializeQueue(queue);
     SavedQueue read;
     Check(ParseQueue(text, read) && SerializeQueue(read) == text, "the queue is read back unchanged");
     Check(Names(read.files) == "/z.nsp /a [v0].nszN /tab\there.xciR ", "the order and choices are kept");
     Check(read.files[0].file.size == 5000000000ull && !read.files[1].file.hasSize, "sizes above 4 GB and unknown sizes");
+    Check(read.files[0].xciUpdate && read.files[0].xciDlc && !read.files[2].xciUpdate && read.files[2].xciDlc, "extras in XCI files");
     bool rejected = true;
     for (std::size_t length = 0; length < text.size(); length++) rejected = rejected && !ParseQueue(text.substr(0, length), read);
     Check(rejected, "a cut off file is rejected at every length");

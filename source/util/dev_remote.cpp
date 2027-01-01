@@ -37,6 +37,7 @@ extern "C" {
 namespace inst::dev
 {
     std::atomic<std::uint64_t> pretendInstalled{0};
+    std::atomic<bool> stopBeforeInstall{false};
 
     namespace {
         constexpr std::uint16_t kPort = 28780;
@@ -205,6 +206,28 @@ namespace inst::dev
             if (name == "UDP") return TestUdp(arguments);
             if (name == "WRITE") return TestWrite(arguments);
             if (name == "CONTENT") return CheckContent(arguments);
+            if (name == "DRYRUN") {
+                stopBeforeInstall = arguments != "off";
+                // Files in the SD card's content storage, to see whether anything is left behind.
+                s32 count = -1;
+                NcmContentStorage storage{};
+                if (R_SUCCEEDED(ncmInitialize())) {
+                    if (R_SUCCEEDED(ncmOpenContentStorage(&storage, NcmStorageId_SdCard))) {
+                        if (R_FAILED(ncmContentStorageGetContentCount(&storage, &count))) count = -1;
+                        ncmContentStorageClose(&storage);
+                    }
+                    ncmExit();
+                }
+                return {true, std::string(stopBeforeInstall ? "on" : "off") + ", files on the SD card: " + std::to_string(count), {}};
+            }
+            if (name == "FIND") {
+                inst::ftp::Library library;
+                inst::ftp::LoadLibrary(library);
+                std::string lines;
+                for (const auto& file : library.files)
+                    if (lines.size() < 60000 && file.path.find(arguments) != std::string::npos) lines += std::to_string(file.size / 1048576) + " MB  " + file.path + "\n";
+                return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
             if (name == "LEAK") {
                 inst::curl::leakOnStop = true;
                 return {};

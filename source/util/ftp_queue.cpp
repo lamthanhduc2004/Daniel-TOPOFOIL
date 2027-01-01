@@ -50,7 +50,7 @@ namespace inst::ftp {
         std::ostringstream out;
         out << kHeader << '\n' << "host\t" << queue.host << '\n' << "port\t" << queue.port << '\n' << "user\t" << queue.username << '\n';
         for (const auto& item : queue.files) {
-            out << "file\t" << (item.nand ? 1 : 0) << '\t' << (item.reinstall ? 1 : 0) << '\t';
+            out << "file\t" << (item.nand ? 1 : 0) << '\t' << ((item.reinstall ? 1 : 0) | (item.xciUpdate ? 0 : 2) | (item.xciDlc ? 0 : 4)) << '\t';
             if (item.file.hasSize) out << item.file.size;
             out << '\t' << item.file.path << '\n';
         }
@@ -79,7 +79,11 @@ namespace inst::ftp {
                 if (fields.size() != 5) return false;
                 QueuedFile item;
                 item.nand = fields[1] == "1";
-                item.reinstall = fields[2] == "1";
+                unsigned flags = 0;
+                if (!ParseNumber(fields[2], flags)) return false;
+                item.reinstall = flags & 1;
+                item.xciUpdate = !(flags & 2);
+                item.xciDlc = !(flags & 4);
                 item.file.hasSize = !fields[3].empty();
                 if (item.file.hasSize && !ParseNumber(fields[3], item.file.size)) return false;
                 item.file.path = fields[4];

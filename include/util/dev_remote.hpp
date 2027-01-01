@@ -8,6 +8,7 @@
 namespace inst::dev
 {
     extern std::atomic<std::uint64_t> pretendInstalled; // A game to compare the server with, without installing it.
+    extern std::atomic<bool> stopBeforeInstall; // Files are opened and read, then treated as failed.
     // Does nothing when the app was not started through nxlink.
     void Start(int argc, char** argv);
     void AttachToUi();

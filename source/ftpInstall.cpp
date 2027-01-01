@@ -13,6 +13,7 @@
 #include "ui/MainApplication.hpp"
 #include "ui/instPage.hpp"
 #include "util/config.hpp"
+#include "util/dev_remote.hpp"
 #include "util/error.hpp"
 #include "util/ftp_titles.hpp"
 #include "util/install_diagnostics.hpp"
@@ -26,16 +27,9 @@ namespace inst::ui {
 
 namespace ftpInstStuff {
     namespace {
-        bool IsCartridge(const std::string& path)
-        {
-            std::string extension = std::filesystem::path(path).extension().string();
-            std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            return extension == ".xci" || extension == ".xcz";
-        }
-
         std::unique_ptr<tin::install::Install> CreateTask(const inst::ftp::Profile& profile, const std::string& path, NcmStorageId storage)
         {
-            if (IsCartridge(path))
+            if (inst::ftp::IsCartridge(path))
                 return std::make_unique<tin::install::xci::XCIInstallTask>(storage, inst::config::ignoreReqVers,
                     std::make_shared<tin::install::FTPXCI>(profile, path));
             return std::make_unique<tin::install::nsp::NSPInstall>(storage, inst::config::ignoreReqVers,
@@ -143,8 +137,15 @@ namespace ftpInstStuff {
                 inst::ui::instPage::clearProgressDetailText();
                 const auto task = CreateTask(profile, path, catalog[id].nand ? NcmStorageId_BuiltInUser : NcmStorageId_SdCard);
                 task->ReplaceExisting(catalog[id].reinstall);
+                if (inst::ftp::IsCartridge(path)) task->ChooseExtras({catalog[id].xciUpdate, catalog[id].xciDlc});
                 inst::diag::NoteInstallStarted(currentName);
                 task->Prepare();
+#ifdef DEV_REMOTE
+                if (inst::dev::stopBeforeInstall) {
+                    for (int i = 0; i < task->GetTitleCount(); i++) inst::dev::Log("would install %016lx, type %x", task->GetTitleId(i), static_cast<unsigned>(task->GetContentMetaType(i)));
+                    throw std::runtime_error("Test build: stopped before installing.");
+                }
+#endif
                 task->Begin();
             };
             try {
@@ -230,7 +231,7 @@ namespace ftpInstStuff {
         const size_t selectedCount = catalog.size();
         std::vector<inst::ftp::QueuedFile> added;
         added.reserve(availableFiles.size());
-        for (const auto& file : availableFiles) added.push_back({file, inst::config::ftpInstallToNand, false});
+        for (const auto& file : availableFiles) added.push_back({file, inst::config::ftpInstallToNand, false, inst::config::ftpXciUpdate, inst::config::ftpXciDlc});
         inst::ftp::AppendQueue(catalog, added);
 
         // Files from an earlier queue that are not part of this one are kept.

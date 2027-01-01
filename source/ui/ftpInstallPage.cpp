@@ -16,7 +16,7 @@ namespace inst::ui {
     extern MainApplication *mainApp;
 
     namespace {
-        enum MenuRow { RowLocation, RowUpdate, RowDlc, RowReinstall, RowInstall };
+        enum MenuRow { RowLocation, RowUpdate, RowDlc, RowExtras, RowReinstall, RowInstall };
         constexpr std::size_t kRows = 8;
         constexpr int kMenuX = 850;
         const char* const kYes = "Yes";
@@ -109,7 +109,7 @@ namespace inst::ui {
             const int y = 318 + static_cast<int>(i) * 38;
             this->rows.push_back({text(20, y, 20), text(560, y, 20), text(650, y, 20)});
         }
-        this->menu = inst::theme::Menu::New(kMenuX, 96, 1280 - kMenuX, COLOR("#FFFFFF00"), 72, 5, 24);
+        this->menu = inst::theme::Menu::New(kMenuX, 96, 1280 - kMenuX, COLOR("#FFFFFF00"), 72, 6, 24);
         this->menu->SetOnFocusColor(inst::theme::Color("highlight", inst::config::oledMode ? COLOR("#FFFFFF33") : COLOR("#00000033")));
         this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#FFFFFF66")));
         this->Add(this->menu);
@@ -137,6 +137,11 @@ namespace inst::ui {
     inst::ftp::BundleOptions ftpInstallPage::options() const
     {
         return {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc, this->reinstall};
+    }
+
+    bool ftpInstallPage::hasCartridge() const
+    {
+        return std::any_of(this->items.begin(), this->items.end(), [&](const auto& item) { return inst::ftp::IsCartridge(item.file.path) && inst::ftp::IsIncluded(item, this->options()); });
     }
 
     std::uint64_t ftpInstallPage::includedSize(std::size_t& count) const
@@ -169,10 +174,13 @@ namespace inst::ui {
         std::size_t count = 0;
         const auto size = this->includedSize(count);
         const auto space = this->freeSpace[inst::config::ftpInstallToNand ? 1 : 0];
+        const bool update = inst::config::ftpXciUpdate, dlc = inst::config::ftpXciDlc;
+        const bool cartridge = this->hasCartridge();
         const std::string labels[] = {
             std::string("Install to: ") + (inst::config::ftpInstallToNand ? "System memory" : "microSD card"),
             choice("Latest update", inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate),
             choice("All DLC", inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc),
+            std::string("Inside XCI: ") + (!cartridge ? "no XCI file" : update && dlc ? "update and DLC" : update ? "update only" : dlc ? "DLC only" : "game only"),
             std::string("Reinstall: ") + (std::none_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; }) ? "nothing installed" : this->reinstall ? kYes : kNo),
             count == 0 ? "Nothing to install" : count == 1 ? "Install" : "Install " + std::to_string(count) + " files",
         };
@@ -185,7 +193,7 @@ namespace inst::ui {
         }
         this->menu->SetSelectedIndex(selectedIndex);
 
-        this->summary->SetText("To download: " + inst::ftp::FormatSize(size) + "\nFree space: " +
+        this->summary->SetText((cartridge && !(update && dlc) ? "To download: up to " : "To download: ") + inst::ftp::FormatSize(size) + "\nFree space: " +
             (space < 0 ? "unknown" : inst::ftp::FormatSize(static_cast<std::uint64_t>(space))));
         this->warning->SetText(space >= 0 && size > static_cast<std::uint64_t>(space) ? "Not enough free space" : "");
         this->drawRows();
@@ -229,6 +237,11 @@ namespace inst::ui {
         if (index == RowLocation) inst::config::ftpInstallToNand = !inst::config::ftpInstallToNand;
         else if (index == RowUpdate && this->optional(inst::ftp::PackageKind::Update, true)) inst::config::ftpIncludeUpdate = !inst::config::ftpIncludeUpdate;
         else if (index == RowDlc && this->optional(inst::ftp::PackageKind::Dlc, true)) inst::config::ftpIncludeDlc = !inst::config::ftpIncludeDlc;
+        else if (index == RowExtras && this->hasCartridge()) {
+            // Both, update only, DLC only, neither.
+            if (!inst::config::ftpXciDlc) inst::config::ftpXciUpdate = !inst::config::ftpXciUpdate;
+            inst::config::ftpXciDlc = !inst::config::ftpXciDlc;
+        }
         else if (index == RowReinstall && std::any_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; })) this->reinstall = !this->reinstall;
         else if (index == RowInstall) {
             std::size_t count = 0;

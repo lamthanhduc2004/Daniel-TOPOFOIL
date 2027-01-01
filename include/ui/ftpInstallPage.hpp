@@ -34,6 +34,7 @@ namespace inst::ui {
 
             bool loop();
             inst::ftp::BundleOptions options() const;
+            bool hasCartridge() const;
             void activate(int index);
             void draw(int selectedIndex);
             void drawRows();

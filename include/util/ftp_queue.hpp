@@ -11,6 +11,8 @@ namespace inst::ftp {
         LibraryFile file;
         bool nand = false;      // Otherwise the SD card.
         bool reinstall = false;
+        bool xciUpdate = true;  // What to install of the extras in an XCI file.
+        bool xciDlc = true;
     };
 
     // Belongs to one server and account; the password is not part of it.

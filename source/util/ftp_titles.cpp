@@ -55,6 +55,14 @@ namespace inst::ftp {
         }
     }
 
+    bool IsCartridge(const std::string& path)
+    {
+        const auto dot = path.rfind('.');
+        std::string extension = dot == std::string::npos ? "" : path.substr(dot);
+        for (char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return extension == ".xci" || extension == ".xcz";
+    }
+
     PackageId IdentifyPackage(const std::string& path)
     {
         PackageId id;

@@ -27,6 +27,8 @@ namespace inst::config {
     bool ftpInstallToNand = false;
     bool ftpIncludeUpdate = true;
     bool ftpIncludeDlc = true;
+    bool ftpXciUpdate = true;
+    bool ftpXciDlc = true;
     bool gayMode;
     bool soundEnabled;
     bool oledMode;
@@ -910,6 +912,8 @@ namespace inst::config {
             {"ftpInstallToNand", ftpInstallToNand},
             {"ftpIncludeUpdate", ftpIncludeUpdate},
             {"ftpIncludeDlc", ftpIncludeDlc},
+            {"ftpXciUpdate", ftpXciUpdate},
+            {"ftpXciDlc", ftpXciDlc},
             {"gAuthKey", gAuthKey},
             {"gayMode", gayMode},
             {"soundEnabled", soundEnabled},
@@ -990,6 +994,8 @@ namespace inst::config {
             if (j.contains("ftpInstallToNand")) ftpInstallToNand = j["ftpInstallToNand"].get<bool>();
             if (j.contains("ftpIncludeUpdate")) ftpIncludeUpdate = j["ftpIncludeUpdate"].get<bool>();
             if (j.contains("ftpIncludeDlc")) ftpIncludeDlc = j["ftpIncludeDlc"].get<bool>();
+            if (j.contains("ftpXciUpdate")) ftpXciUpdate = j["ftpXciUpdate"].get<bool>();
+            if (j.contains("ftpXciDlc")) ftpXciDlc = j["ftpXciDlc"].get<bool>();
             if (j.contains("gAuthKey")) gAuthKey = j["gAuthKey"].get<std::string>();
             if (j.contains("gayMode")) gayMode = j["gayMode"].get<bool>();
             if (j.contains("soundEnabled")) soundEnabled = j["soundEnabled"].get<bool>();

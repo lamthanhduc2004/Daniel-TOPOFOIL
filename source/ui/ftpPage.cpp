@@ -591,7 +591,7 @@ namespace inst::ui {
         bool reinstall = false;
         files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)), reinstall);
         std::vector<inst::ftp::QueuedFile> queued;
-        for (auto& file : files) queued.push_back({std::move(file), inst::config::ftpInstallToNand, reinstall});
+        for (auto& file : files) queued.push_back({std::move(file), inst::config::ftpInstallToNand, reinstall, inst::config::ftpXciUpdate, inst::config::ftpXciDlc});
         this->runInstall(queued);
     }
 

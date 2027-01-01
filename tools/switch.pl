@@ -15,6 +15,8 @@
 #   udp MB_PER_SECOND    what the Wi-Fi can carry without TCP, for 3 seconds
 #   write MB sd|nand     storage speed
 #   installed            titles on the console and what the server has for them
+#   dryrun [off]         installations stop after reading the file; counts the files on the SD card
+#   find TEXT            files in the saved list whose path contains the text
 #   leak                 does not close the ssl service this time; see "free handles" of ping
 #   pretend TITLE_ID     lists updates and DLC as if this game were installed
 #   queue [missing]      files waiting; "missing" adds one that does not exist
@@ -175,11 +177,13 @@ sub run {
         print $file $data;
         close $file;
         print "$path (", length $data, " bytes)\n";
+    } elsif ($name eq 'find') {
+        print +(request("FIND @rest"))[1];
     } elsif ($name eq 'log' || $name eq 'installed') {
         print +(request(uc $name))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|dryrun)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

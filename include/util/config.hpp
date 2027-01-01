@@ -41,6 +41,8 @@ namespace inst::config {
     extern bool ftpInstallToNand;
     extern bool ftpIncludeUpdate;
     extern bool ftpIncludeDlc;
+    extern bool ftpXciUpdate;
+    extern bool ftpXciDlc;
     extern bool autoUpdate;
     extern bool gayMode;
     extern bool soundEnabled;

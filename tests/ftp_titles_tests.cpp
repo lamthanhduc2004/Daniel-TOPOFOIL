@@ -85,6 +85,10 @@ static void TestSearch()
 
 int main()
 {
+    if (!IsCartridge("/a/Game.XCI") || !IsCartridge("b.xcz") || IsCartridge("/x.xci/Game.nsp") || IsCartridge("xci")) {
+        std::cerr << "FAILED: IsCartridge\n";
+        return 1;
+    }
     TestIdentify();
     TestTitles();
     TestText();

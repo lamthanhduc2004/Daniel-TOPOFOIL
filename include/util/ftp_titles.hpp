@@ -20,6 +20,8 @@ namespace inst::ftp {
     // Looks for a 16-digit title ID, as in "Name [0100000000010000][v0].nsp".
     PackageId IdentifyPackage(const std::string& path);
 
+    bool IsCartridge(const std::string& path); // XCI or XCZ, which may hold updates and DLC as well.
+
     using TitleLookup = std::function<bool(std::uint64_t titleId, std::string& name)>;
     // "Name", "Name [Update v65536]" or "Name [DLC 3]". Falls back to the file
     // name when the ID is missing or the lookup does not know it.

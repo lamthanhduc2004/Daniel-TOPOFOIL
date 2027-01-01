@@ -66,6 +66,7 @@ unit_tests() {
     unit ftp-bundle "$app" -DFTP_LIBRARY_NO_NETWORK ftp_bundle_tests.cpp $src/ftp_bundle.cpp $src/ftp_titles.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
     unit ui ui_dispatcher_tests.cpp
     unit queue install_queue_tests.cpp
+    unit contents file_contents_tests.cpp
     unit ftp-queue "$app" -DFTP_LIBRARY_NO_NETWORK ftp_queue_tests.cpp $src/ftp_queue.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
     unit lan lan_discovery_tests.cpp $src/lan_discovery.cpp $src/lan_discovery_scan.cpp
     unit remote "$app" remote_connection_tests.cpp $src/config.cpp

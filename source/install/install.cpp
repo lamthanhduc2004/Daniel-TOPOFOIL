@@ -145,6 +145,33 @@ namespace tin::install
         ASSERT_OK(nsPushApplicationRecord(baseTitleId, NsApplicationRecordType_Installed, &storageRecord, 1), "Failed to push application record");
     }
 
+    void Install::LeaveOutExtras(std::vector<std::tuple<nx::ncm::ContentMeta, NcmContentInfo>>& titles)
+    {
+        std::vector<ContentKind> kinds;
+        for (auto& title : titles) {
+            const auto type = std::get<0>(title).GetContentMetaKey().type;
+            kinds.push_back(type == NcmContentMetaType_Application ? ContentKind::Game : type == NcmContentMetaType_Patch ? ContentKind::Update :
+                type == NcmContentMetaType_AddOnContent ? ContentKind::Dlc : ContentKind::Other);
+        }
+        const auto chosen = ChooseContents(kinds, m_extras);
+        std::vector<std::tuple<nx::ncm::ContentMeta, NcmContentInfo>> kept;
+        for (size_t i = 0; i < titles.size(); i++) {
+            if (chosen[i]) {
+                kept.push_back(std::move(titles[i]));
+                continue;
+            }
+            inst::diag::NoteStep("Prepare phase: leaving out " + std::string(kinds[i] == ContentKind::Update ? "update" : "DLC") + " in the file");
+            // Reading the title has stored its description; nothing would refer to it.
+            const NcmContentId& id = std::get<1>(titles[i]).content_id;
+            if (!IsSessionInstalledNca(id)) continue;
+            nx::ncm::ContentStorage contentStorage(m_destStorageId);
+            if (contentStorage.Has(id)) contentStorage.Delete(id);
+            m_sessionInstalledNcas.erase(std::remove_if(m_sessionInstalledNcas.begin(), m_sessionInstalledNcas.end(),
+                [&id](const NcmContentId& other) { return std::memcmp(&other, &id, sizeof(NcmContentId)) == 0; }), m_sessionInstalledNcas.end());
+        }
+        titles = std::move(kept);
+    }
+
     // Validate and obtain all data needed for install
     void Install::Prepare()
     {
@@ -154,6 +181,7 @@ namespace tin::install
             inst::diag::NoteStep("Prepare phase: reading CNMT records");
             std::vector<std::tuple<nx::ncm::ContentMeta, NcmContentInfo>> tupelList = this->ReadCNMT();
             inst::diag::NoteStep("Prepare phase: discovered " + std::to_string(tupelList.size()) + " CNMT record(s)");
+            LeaveOutExtras(tupelList);
             
             for (size_t i = 0; i < tupelList.size(); i++) {
                 if (inst::ui::instPage::isInstallCancelRequested())
