@@ -112,7 +112,9 @@ Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
 Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC (update và DLC mới chỉ xem bằng lệnh `pretend`, vì máy chưa có game nào cần); cài một file XCI 1,5 GB có game, update và 2 DLC. Ba lựa chọn bỏ bớt update hay DLC mới chỉ chạy bằng `dryrun`.
 
-Chưa được xác nhận trên Switch: cài DLC từ file NSP riêng, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
+Cũng đã xác nhận: tự cập nhật từ 1.5.1 lên 1.6.0 qua bản phát hành trên GitHub.
+
+Chưa được xác nhận trên Switch: huỷ khi đang tải bản cập nhật, cài DLC từ file NSP riêng, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
 
 Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần khi bản thử khởi động lại. Mã này là hết bộ nhớ cho các kết nối tới `ssl`; app không đóng chúng khi thoát. Đã sửa (`inst::curl::Stop`) và đo trên Switch: số `free handles at start` của lệnh `ping` không giảm sau mỗi lần `load`; lệnh `leak` cố ý không đóng thì giảm 4. Nếu số này lại giảm dần thì có dịch vụ khác chưa được đóng.
 

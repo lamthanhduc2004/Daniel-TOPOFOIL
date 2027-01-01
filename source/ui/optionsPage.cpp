@@ -561,12 +561,14 @@ namespace inst::ui {
         inst::ui::instPage::setInstBarPerc(0);
         const std::string error = inst::update::Install(release, [](std::uint64_t done, std::uint64_t total) {
             inst::ui::instPage::setInstBarPerc(static_cast<double>(done) * 100.0 / static_cast<double>(total));
+            return !inst::ui::instPage::isInstallCancelRequested();
         });
         if (!error.empty()) {
-            mainApp->CreateShowDialog("options.update.failed"_lang, error + "\nThe installed version has not been changed.", {"common.ok"_lang}, false);
+            if (!inst::ui::instPage::isInstallCancelRequested()) mainApp->CreateShowDialog("options.update.failed"_lang, error + "\nThe installed version has not been changed.", {"common.ok"_lang}, false);
             inst::ui::instPage::loadMainMenu();
             return;
         }
+        inst::ui::instPage::setInstBarPerc(100);
         mainApp->CreateShowDialog("options.update.complete"_lang, envHasNextLoad() ? "The new version will now start." : "options.update.end_desc"_lang, {"common.ok"_lang}, false);
         mainApp->FadeOut();
         mainApp->Close();

@@ -32,6 +32,14 @@ namespace inst::update {
             std::chrono::steady_clock::time_point shown;
         };
 
+        bool Report(Transfer& transfer)
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (!*transfer.progress || now - transfer.shown < std::chrono::milliseconds(50)) return true;
+            transfer.shown = now;
+            return (*transfer.progress)(transfer.done, transfer.limit);
+        }
+
         std::size_t Write(char* data, std::size_t size, std::size_t count, void* user)
         {
             auto& transfer = *static_cast<Transfer*>(user);
@@ -41,15 +49,10 @@ namespace inst::update {
             if (transfer.text) transfer.text->append(data, length);
             sha256ContextUpdate(&transfer.hash, data, length);
             transfer.done += length;
-            const auto now = std::chrono::steady_clock::now();
-            if (*transfer.progress && now - transfer.shown > std::chrono::milliseconds(200)) {
-                transfer.shown = now;
-                (*transfer.progress)(transfer.done, transfer.limit);
-            }
-            return length;
+            return Report(transfer) ? length : 0;
         }
 
-        int Continue(void*, curl_off_t, curl_off_t, curl_off_t, curl_off_t) { return g_canceled ? 1 : 0; }
+        int Continue(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t) { return !g_canceled && Report(*static_cast<Transfer*>(user)) ? 0 : 1; }
 
         // The file this app was started from, or the usual place.
         std::string OwnPath()
@@ -99,6 +102,7 @@ namespace inst::update {
         curl_easy_setopt(handle, CURLOPT_LOW_SPEED_TIME, 20L);
         curl_easy_setopt(handle, CURLOPT_NOPROGRESS, 0L);
         curl_easy_setopt(handle, CURLOPT_XFERINFOFUNCTION, Continue);
+        curl_easy_setopt(handle, CURLOPT_XFERINFODATA, &transfer);
         curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, Write);
         curl_easy_setopt(handle, CURLOPT_WRITEDATA, &transfer);
         const CURLcode code = curl_easy_perform(handle);

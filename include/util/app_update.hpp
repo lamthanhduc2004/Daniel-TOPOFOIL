@@ -15,7 +15,8 @@ namespace inst::update {
     std::optional<Release> TakeFound();
     void Cancel(); // Ends a running check; call before waiting for its thread.
 
-    using Progress = std::function<void(std::uint64_t done, std::uint64_t total)>;
+    // Called several times per second, also while nothing arrives. False ends the transfer.
+    using Progress = std::function<bool(std::uint64_t done, std::uint64_t total)>;
     // Downloads and verifies the release, puts it in place of the running app and
     // selects it as the next app to start. Returns an error text, empty if it worked.
     // The previous version stays next to it with ".old" added to its name.
