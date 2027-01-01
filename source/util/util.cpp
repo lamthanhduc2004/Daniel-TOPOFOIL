@@ -17,6 +17,7 @@
 #include "util/usb_comms_awoo.h"
 #include "util/json.hpp"
 #include "nx/usbhdd.h"
+#include "util/dev_speed.hpp"
 
 namespace inst::util {
     namespace {
@@ -114,7 +115,13 @@ namespace inst::util {
         inst::config::parseConfig();
         primeNavigationClickAudio();
 
-        socketInitializeDefault();
+        #ifdef DEV_REMOTE
+            SocketInitConfig network = *socketGetDefaultInitConfig();
+            inst::dev::ChangeNetworkConfig(network);
+            if (R_FAILED(socketInitialize(&network))) socketInitializeDefault();
+        #else
+            socketInitializeDefault();
+        #endif
         #ifdef __DEBUG__
             nxlinkStdio();
         #endif

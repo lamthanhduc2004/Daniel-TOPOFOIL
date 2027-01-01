@@ -24,6 +24,9 @@ namespace inst::config {
     int languageSetting;
     bool autoUpdate;
     bool deletePrompt;
+    bool ftpInstallToNand = false;
+    bool ftpIncludeUpdate = true;
+    bool ftpIncludeDlc = true;
     bool gayMode;
     bool soundEnabled;
     bool oledMode;
@@ -904,6 +907,9 @@ namespace inst::config {
         nlohmann::json j = {
             {"autoUpdate", autoUpdate},
             {"deletePrompt", deletePrompt},
+            {"ftpInstallToNand", ftpInstallToNand},
+            {"ftpIncludeUpdate", ftpIncludeUpdate},
+            {"ftpIncludeDlc", ftpIncludeDlc},
             {"gAuthKey", gAuthKey},
             {"gayMode", gayMode},
             {"soundEnabled", soundEnabled},
@@ -981,6 +987,9 @@ namespace inst::config {
             needsLegacyRemoteImport = j.is_object() && !j.contains("remoteProfileFile");
             if (j.contains("autoUpdate")) autoUpdate = j["autoUpdate"].get<bool>();
             if (j.contains("deletePrompt")) deletePrompt = j["deletePrompt"].get<bool>();
+            if (j.contains("ftpInstallToNand")) ftpInstallToNand = j["ftpInstallToNand"].get<bool>();
+            if (j.contains("ftpIncludeUpdate")) ftpIncludeUpdate = j["ftpIncludeUpdate"].get<bool>();
+            if (j.contains("ftpIncludeDlc")) ftpIncludeDlc = j["ftpIncludeDlc"].get<bool>();
             if (j.contains("gAuthKey")) gAuthKey = j["gAuthKey"].get<std::string>();
             if (j.contains("gayMode")) gayMode = j["gayMode"].get<bool>();
             if (j.contains("soundEnabled")) soundEnabled = j["soundEnabled"].get<bool>();

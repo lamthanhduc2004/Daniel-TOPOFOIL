@@ -139,6 +139,24 @@ static std::vector<TreeFolder> ParseRecursiveList(const std::string& body, const
     return {};
 }
 
+// A Synology NAS sends this for folders with brackets in their name.
+static void TestUnnamedBlocks()
+{
+    const auto folders = ParseRecursiveList(
+        "drwxr-xr-x 1 u g 1 Jul 27 2026 Game [NSZ]\ndrwxr-xr-x 1 u g 1 Jul 27 2026 Plain\n\n./:\n\n./:\n-rw-r--r-- 1 u g 9 Jul 27 2026 lost.nsp\n\n"
+        "./Plain:\n-rw-r--r-- 1 u g 5 Jul 27 2026 a.nsp\n\n./:\n\n./Plain/x:\n", "/games");
+    CHECK(folders.empty()); // "x" was never listed, so the output is not trusted.
+    const auto good = ParseRecursiveList(
+        "drwxr-xr-x 1 u g 1 Jul 27 2026 Game [NSZ]\ndrwxr-xr-x 1 u g 1 Jul 27 2026 Plain\n\n./:\n\n./:\n-rw-r--r-- 1 u g 9 Jul 27 2026 lost.nsp\n\n"
+        "./Plain:\ndrwxr-xr-x 1 u g 1 Jul 27 2026 x\n\n./:\n\n./Plain:\n\n./Plain/@eaDir:\n-rw-r--r-- 1 u g 9 Jul 27 2026 meta.nsp\n\n./Plain/x:\n-rw-r--r-- 1 u g 5 Jul 27 2026 a.nsp\n", "/games");
+    EQ(good.size(), std::size_t(2)); // The last folder may be cut off and is read again.
+    if (good.size() != 2) return;
+    EQ(good[0].path, "/games");
+    EQ(good[0].entries.size(), std::size_t(2));
+    EQ(good[1].path, "/games/Plain");
+    EQ(good[1].entries.size(), std::size_t(1));
+}
+
 static void TestSettledDates()
 {
     const std::int64_t now = 1768478400; // 2026-01-15 12:00 UTC
@@ -190,6 +208,7 @@ int main()
     TestUrls();
     TestText();
     TestRecursiveList();
+    TestUnnamedBlocks();
     TestSettledDates();
     if (failures) return EXIT_FAILURE;
     std::cout << "ftp listing tests passed\n";

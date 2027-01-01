@@ -63,6 +63,12 @@ else
 APP_GIT_META := $(GIT_COMMIT).$(GIT_STATUS)
 APP_VERSION_FULL := $(APP_VERSION)+$(GIT_COMMIT).$(GIT_STATUS)
 endif
+# Test build that the computer can control, see tools/switch.pl. Never release it.
+ifeq ($(DEV_REMOTE),1)
+TARGET := cyberfoil-dev
+BUILD := build-dev
+DEFINES += -DDEV_REMOTE
+endif
 ICON		:=	romfs/images/icon.jpg
 ROMFS		:=	romfs
 LIB_BLOB ?= $(TOPDIR)/prebuilt/lib.a
@@ -105,6 +111,10 @@ ASFLAGS	:=	$(filter-out -g,$(ASFLAGS))
 ASFLAGS	+=	-g0
 LDFLAGS	:=	$(filter-out -g,$(LDFLAGS))
 LDFLAGS	+=	-Wl,--gc-sections
+endif
+
+ifeq ($(DEV_REMOTE),1)
+LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow
 endif
 
 LIBS	:=  `curl-config --libs` # Networking

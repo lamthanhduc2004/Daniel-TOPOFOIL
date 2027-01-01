@@ -1,0 +1,32 @@
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <vector>
+#include "util/ftp_library.hpp"
+#include "util/ftp_titles.hpp"
+
+// Finds the update and DLC that belong to selected games. Free of curl and libnx
+// so that it can be tested on a host compiler (tests/ftp_bundle_tests.cpp).
+namespace inst::ftp {
+    using InstalledVersions = std::map<std::uint64_t, std::uint32_t>; // By title ID.
+
+    struct BundleItem {
+        LibraryFile file;
+        PackageId id;
+        bool selected = false;  // Chosen by the user, always installed.
+        bool installed = false; // This version or a newer one is on the console.
+    };
+
+    struct BundleOptions {
+        bool update = true;
+        bool dlc = true;
+    };
+
+    std::uint32_t PackageVersion(const PackageId& id);
+    // Each selected file, and after a game its newest update and every DLC, each
+    // once. What the user has selected already is not offered a second time.
+    std::vector<BundleItem> FindBundle(const std::vector<LibraryFile>& selected, const std::vector<LibraryFile>& available,
+        const InstalledVersions& installed);
+    bool IsIncluded(const BundleItem& item, const BundleOptions& options);
+}

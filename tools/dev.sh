@@ -4,6 +4,7 @@
 #   tools/dev.sh test           unit tests on this computer
 #   tools/dev.sh ftp-test       FTP client against local test servers (needs perl and curl)
 #   tools/dev.sh package NAME   ../NAME/switch/CyberFoil/cyberfoil.nro for the SD card
+#   tools/dev.sh switch ...      build, run and control the app on the Switch, see tools/switch.pl
 set -u
 SELF="${BASH_SOURCE[0]//\\//}" # Windows paths too.
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
@@ -17,8 +18,8 @@ build() {
     export DEVKITA64="$DEVKITPRO/devkitA64"
     [ -f include/Plutonium/Makefile ] || { echo "Run: git submodule update --init --recursive"; return 1; }
     local jobs=$(( $(nproc) * 3 / 4 ))
-    if make -j"$(( jobs > 0 ? jobs : 1 ))" RELEASE=1 > "$OUT/build.log" 2>&1; then
-        ls -l cyberfoil.nro
+    if make -j"$(( jobs > 0 ? jobs : 1 ))" RELEASE=1 "$@" > "$OUT/build.log" 2>&1; then
+        if [ -n "${1:-}" ]; then ls -l cyberfoil-dev.nro; else ls -l cyberfoil.nro; fi
     else
         grep -nE 'error|undefined|Error [0-9]' "$OUT/build.log" | head -20
         echo "Build failed, see $OUT/build.log"
@@ -62,10 +63,12 @@ unit_tests() {
     collect
     unit ftp-transfer ftp_transfer_tests.cpp $src/ftp_transfer.cpp
     unit ftp-titles "$app" -DFTP_LIBRARY_NO_NETWORK ftp_titles_tests.cpp $src/ftp_titles.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
+    unit ftp-bundle "$app" -DFTP_LIBRARY_NO_NETWORK ftp_bundle_tests.cpp $src/ftp_bundle.cpp $src/ftp_titles.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
     unit ui ui_dispatcher_tests.cpp
     unit queue install_queue_tests.cpp
     unit lan lan_discovery_tests.cpp $src/lan_discovery.cpp $src/lan_discovery_scan.cpp
     unit remote "$app" remote_connection_tests.cpp $src/config.cpp
+    unit dev-remote dev_remote_tests.cpp $src/dev_remote_server.cpp
     collect
     echo "skipped theme (needs SDL2 on this computer: make -C tests)"
     return $FAILED
@@ -140,8 +143,14 @@ package() {
 
 case "${1:-}" in
     build) build ;;
+    switch)
+        shift
+        case "${1:-}" in
+            build) build DEV_REMOTE=1 ;;
+            *) exec perl tools/switch.pl "$@" ;;
+        esac ;;
     test) unit_tests ;;
     ftp-test) ftp_tests ;;
     package) package "${2:-}" ;;
-    *) sed -n '2,7p' "$SELF"; exit 2 ;;
+    *) sed -n '2,8p' "$SELF"; exit 2 ;;
 esac

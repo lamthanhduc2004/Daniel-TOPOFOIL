@@ -38,6 +38,9 @@ namespace inst::config {
     extern bool validateNCAs;
     extern bool overClock;
     extern bool deletePrompt;
+    extern bool ftpInstallToNand;
+    extern bool ftpIncludeUpdate;
+    extern bool ftpIncludeDlc;
     extern bool autoUpdate;
     extern bool gayMode;
     extern bool soundEnabled;

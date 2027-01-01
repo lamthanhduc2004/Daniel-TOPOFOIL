@@ -268,6 +268,7 @@ namespace inst::ftp {
             std::string line = this->rest.substr(start, end - start);
             while (!line.empty() && line.back() == '\r') line.pop_back();
             this->failed = !this->ParseLine(line);
+            if (this->failed) this->rejected = line;
         }
         this->rest.erase(0, start);
         // No name is this long; do not collect something else without end.
@@ -286,6 +287,7 @@ namespace inst::ftp {
         Entry entry;
         bool ignored = false;
         if (ParseUnixLine(line, entry, ignored)) {
+            if (this->unnamed) return true;
             // The output may end early, in the middle of the last folder that has
             // entries. Empty ones can also mean that a folder is not readable.
             if (this->current.folder.entries.empty() && !this->held.folder.entries.empty()) {
@@ -304,10 +306,25 @@ namespace inst::ftp {
         std::string name = line.substr(0, line.size() - 1);
         if (name.rfind("./", 0) == 0) name.erase(0, 2);
         const std::string path = name == "." || name.empty() ? this->top : name.front() == '/' ? NormalizePath(name) : JoinPath(this->top, name);
+        // Some servers lose names with brackets and name the parent instead. Those folders
+        // are not reported, so the caller reads them one by one.
+        if ((path == this->top && (this->started || !this->current.folder.entries.empty())) || this->begun.count(path) != 0) {
+            this->unnamed = true;
+            return true;
+        }
         // Paths written in an unexpected way must not end up in the list.
-        if (path == this->top && (this->started || !this->current.folder.entries.empty())) return false;
-        if (this->known.erase(path) == 0) return false;
+        if (this->known.erase(path) == 0) {
+            // A NAS may send its metadata folders without listing them first.
+            for (std::string part = path; part.size() > this->top.size(); part = ParentPath(part)) {
+                if (!IsHiddenName(BaseName(part))) continue;
+                this->unnamed = true;
+                return true;
+            }
+            return false;
+        }
+        this->begun.insert(path);
         this->started = true;
+        this->unnamed = false;
         if (!this->current.folder.entries.empty()) this->held = std::move(this->current);
         this->current = {};
         this->current.folder.path = path;

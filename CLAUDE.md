@@ -36,11 +36,29 @@ Từ PowerShell, trong thư mục dự án (`tools\dev.cmd` gọi `tools/dev.sh`
 
 Thêm unit test mới thì khai báo ở cả `tools/dev.sh` và `tests/Makefile`. Giao diện chỉ kiểm tra được trên Switch thật.
 
+### Điều khiển Switch từ máy tính
+
+Bản thử (`DEV_REMOTE=1`, file `cyberfoil-dev.nro`) nhận lệnh từ máy tính đã nạp nó, qua mạng LAN. Bản thường không chứa phần này. Mở Sphaira trên Switch (NXlink bật sẵn), rồi:
+
+```powershell
+.\tools\dev.cmd switch build
+.\tools\dev.cmd switch start ĐỊA_CHỈ_IP_SWITCH
+.\tools\dev.cmd switch load then press DOWN DOWN A then wait 2 then shot build/dev/x.png
+```
+
+`start` chỉ cần cho lần đầu, sau đó `load` tự thay bản mới. Danh sách lệnh ở đầu `tools/switch.pl`. Lệnh `log` in từng bước FTP, không có mật khẩu hay địa chỉ.
+
+- Không thử cổng NXlink 28280 bằng kết nối TCP rỗng: Sphaira ngừng nhận.
+- Ảnh chụp có thể lộ địa chỉ NAS; chỉ để trong `build/dev`.
+- Hỏi chủ dự án trước khi cài hay xoá game.
+
 ## Cấu trúc phần FTP
 
 | File | Vai trò |
 |---|---|
 | `source/ui/ftpPage.cpp` | Trang FTP: duyệt, tìm kiếm, chọn file, ảnh bìa, quét ngầm |
+| `source/ui/ftpInstallPage.cpp` | Màn hình cài: nơi cài, update, DLC, dung lượng |
+| `source/util/ftp_bundle.cpp` | Ghép game với bản update mới nhất và DLC |
 | `source/ftpInstall.cpp` | Chạy hàng chờ cài đặt |
 | `source/install/ftp_source.cpp` | Nguồn dữ liệu NSP/XCI từ FTP: một luồng tải, một luồng ghi |
 | `source/util/ftp_client.cpp` | Lớp curl: liệt kê thư mục, đọc file theo vị trí |
@@ -49,7 +67,7 @@ Thêm unit test mới thì khai báo ở cả `tools/dev.sh` và `tests/Makefile
 | `source/util/ftp_listing.cpp` | Đọc kết quả MLSD, LIST và `LIST -R` |
 | `source/util/ftp_titles.cpp` | Nhận ra game, bản cập nhật, DLC từ mã trong tên file |
 
-Các file `ftp_listing`, `ftp_titles`, `ftp_transfer` không phụ thuộc curl và libnx để test được trên máy tính.
+Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ thuộc curl và libnx để test được trên máy tính.
 
 ## Quyết định và lý do
 
@@ -57,17 +75,31 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer` không phụ thuộc curl 
 - **Tối ưu cho danh sách dài trước.** Trường hợp sử dụng chính là hàng nghìn file nằm chung một thư mục, rất ít thư mục con.
 - **Không gọi `SetIcon` cho từng dòng.** Nó mở file mỗi lần; `addRow` sao chép dòng mẫu.
 - **Quét dùng 2 kết nối.** Switch mặc định có 3 phiên socket, chừa một phiên để duyệt.
+- **Tối đa 20 thư mục con cấp đầu thì xin mỗi cây bằng một lệnh `LIST -R`**, không đọc lại thư mục gốc: NAS có lúc mất 88 giây để đọc 13.000 file. Nhiều hơn thì xin cả cây từ gốc.
+- **NAS Synology không đi vào thư mục có `[ ]` trong tên khi `LIST -R`**, mà gửi khối mang tên thư mục cha. Bỏ qua khối đó và đọc lẻ các thư mục ấy.
+- **Sau khi đăng nhập chỉ chờ kết nối dữ liệu 5 giây.** Trên mạng thật, sau vài kết nối liên tiếp thì bị chặn vài giây, có thể do router.
+- **Danh sách chưa quét xong vẫn được lưu** mỗi phút và hiện ngay lần sau.
+- **Giữ bộ đệm mạng mặc định.** Bộ đệm lớn không làm FTP nhanh hơn; 7,5 MB/s là giới hạn của Wi-Fi đã đo, Tinfoil cũng vậy.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
 - **`handlingInput` trong `ftpPage`** chặn việc thay danh sách khi hộp thoại đang mở, vì hộp thoại vẫn vẽ khung hình.
 
-## Tình trạng (2026-12-31)
+## Tình trạng (2027-01-01)
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
-Đã được xác nhận trên Switch: cài từ FTP; game hiện ra và tìm được ngay.
+Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm.
 
-Chưa được xác nhận trên Switch: thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài, cuộn và chọn file trong danh sách dài. FTPS chưa được thử ở đâu cả.
+Chưa được xác nhận trên Switch: cài game có DLC, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
 
-Việc tiếp theo: tối ưu tốc độ tải và hàng chờ cài đặt; chờ yêu cầu cụ thể. Việc nhỏ có thể làm: chỉ vẽ lại dòng vừa chọn thay vì cả danh sách, và dịch chữ trên trang FTP theo ngôn ngữ của app.
+Chưa rõ nguyên nhân: một lần Switch báo lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), khi bản thử khởi động lại. Sau đó chưa gặp lại.
+
+Kế hoạch, làm giống Tinfoil:
+
+1. Còn lại của đợt 1: "Reinstall" (mặc định tắt, game gốc đã cài thì bỏ qua), hiện riêng tốc độ tải và tốc độ ghi.
+2. Trang hàng chờ: xem, xoá, đổi thứ tự, bỏ qua file lỗi và thử lại, nhớ hàng chờ sau khi đóng app.
+3. New Games, New Updates, New DLC: so máy với NAS.
+4. Tuỳ chọn cho update và DLC nằm trong file XCI.
+
+Việc nhỏ có thể làm: chỉ vẽ lại dòng vừa chọn thay vì cả danh sách, và dịch chữ trên trang FTP theo ngôn ngữ của app.

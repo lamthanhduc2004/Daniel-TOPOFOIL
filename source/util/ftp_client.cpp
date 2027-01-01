@@ -1,4 +1,8 @@
 #include "util/ftp_client.hpp"
+#ifdef DEV_REMOTE
+#include "util/dev_remote.hpp"
+#include "util/dev_speed.hpp"
+#endif
 
 #include <algorithm>
 #include <cstring>
@@ -47,6 +51,23 @@ namespace inst::ftp {
         {
             return static_cast<const std::atomic<bool>*>(userData)->load() ? 1 : 0;
         }
+
+        #ifdef DEV_REMOTE
+        // Only command names and reply codes: never the login or the address.
+        std::atomic<std::size_t> g_treeBytes{0};
+
+        int TraceCommand(CURL* handle, curl_infotype type, char* data, std::size_t size, void*)
+        {
+            if (type != CURLINFO_HEADER_IN && type != CURLINFO_HEADER_OUT) return 0;
+            std::string word(data, std::min<std::size_t>(size, 4));
+            word.resize(std::min(word.find_first_of(" \r\n-"), word.size()));
+            const std::string line(data, size);
+            const auto port = line.find("(|||");
+            if (word == "229" && port != std::string::npos) word += " port " + line.substr(port + 4, 5);
+            inst::dev::Log("ftp %04x %s %s", static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(handle) >> 4 & 0xFFFF), type == CURLINFO_HEADER_OUT ? ">" : "<", word.c_str());
+            return 0;
+        }
+        #endif
 
         Status Fail(const std::string& message) { return {false, false, message}; }
 
@@ -122,6 +143,11 @@ namespace inst::ftp {
                     Set(CURLOPT_SSL_VERIFYHOST, 0L);
                 }
                 Set(CURLOPT_NOSIGNAL, 1L);
+                #ifdef DEV_REMOTE
+                Set(CURLOPT_VERBOSE, 1L);
+                Set(CURLOPT_DEBUGFUNCTION, TraceCommand);
+                if (inst::dev::curlBufferSize > 0) Set(CURLOPT_BUFFERSIZE, inst::dev::curlBufferSize.load());
+                #endif
                 Set(CURLOPT_CONNECTTIMEOUT_MS, 15000L);
                 Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 20L);
                 Set(CURLOPT_LOW_SPEED_LIMIT, 1L);
@@ -200,6 +226,10 @@ namespace inst::ftp {
     struct DirectoryLister::State {
         Request request;
         bool useList = false; // The server rejected MLSD.
+        // Once logged in, only the data connection is opened, which takes
+        // milliseconds. Some networks drop one now and then; do not wait long for it.
+        void LoggedIn() { request.Set(CURLOPT_CONNECTTIMEOUT_MS, 5000L); loggedIn = true; }
+        bool loggedIn = false;
     };
 
     DirectoryLister::DirectoryLister(const Profile& profile, const std::atomic<bool>& cancel)
@@ -208,7 +238,9 @@ namespace inst::ftp {
 
     void DirectoryLister::AllowSlowReplies()
     {
-        if (this->state->request.Ready()) this->state->request.AllowSlowReplies();
+        if (!this->state->request.Ready()) return;
+        this->state->request.AllowSlowReplies();
+        if (this->state->loggedIn) this->state->LoggedIn();
     }
 
     Status DirectoryLister::List(const std::string& path, std::vector<Entry>& entries)
@@ -248,6 +280,7 @@ namespace inst::ftp {
         }
         const Status status = request.Result(code);
         if (!status.ok) return status;
+        this->state->LoggedIn();
         if (listing.entries.empty() && listing.unparsedLines > 0)
             return Fail("The server returned a folder listing in an unsupported format.");
         entries = std::move(listing.entries);
@@ -263,6 +296,9 @@ namespace inst::ftp {
         if (!request.SetTarget(root, true)) return false;
         RecursiveListParser parser(root, onFolder);
         curl_write_callback write = [](char* bytes, std::size_t size, std::size_t count, void* userData) -> std::size_t {
+            #ifdef DEV_REMOTE
+            g_treeBytes += size * count;
+            #endif
             return static_cast<RecursiveListParser*>(userData)->Feed(bytes, size * count) ? size * count : 0;
         };
         request.Set(CURLOPT_CUSTOMREQUEST, "LIST -R");
@@ -273,8 +309,12 @@ namespace inst::ftp {
         request.Set(CURLOPT_FTP_RESPONSE_TIMEOUT, 90L);
         request.Set(CURLOPT_LOW_SPEED_TIME, 90L);
         const CURLcode code = request.Perform();
+        #ifdef DEV_REMOTE
+        inst::dev::Log("tree: curl %d, %zu bytes, stopped at: %s", static_cast<int>(code), g_treeBytes.exchange(0), parser.Rejected().c_str());
+        #endif
         request.ReceiveListing();
         request.AllowSlowReplies();
+        if (code == CURLE_OK) this->state->LoggedIn();
         // What arrived before a lost connection is still good.
         return code != CURLE_WRITE_ERROR;
     }

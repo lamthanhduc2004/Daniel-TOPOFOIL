@@ -8,6 +8,10 @@
 #include "util/offline_db_update.hpp"
 
 using namespace pu::ui::render;
+#ifdef DEV_REMOTE
+#include "util/dev_remote.hpp"
+#endif
+
 int main(int argc, char* argv[])
 {
     bool appInitialized = false;
@@ -15,6 +19,9 @@ int main(int argc, char* argv[])
         debugLogReset();
         inst::util::initApp();
         appInitialized = true;
+        #ifdef DEV_REMOTE
+            inst::dev::Start(argc, argv);
+        #endif
         auto renderer = Renderer::New(SDL_INIT_TIMER | SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMECONTROLLER,
             RendererInitOptions::RendererNoSound, RendererHardwareFlags);
         auto main = inst::ui::MainApplication::New(renderer);
@@ -29,6 +36,9 @@ int main(int argc, char* argv[])
             });
         }
         main->Prepare();
+        #ifdef DEV_REMOTE
+            inst::dev::AttachToUi();
+        #endif
         main->ShowWithFadeIn();
         main->ftppage->stopBackgroundWork();
         if (updateThread.joinable()) {
@@ -42,6 +52,9 @@ int main(int argc, char* argv[])
     } catch (...) {
         LOG_DEBUG("An unknown error occurred during startup.");
     }
+    #ifdef DEV_REMOTE
+        inst::dev::Stop();
+    #endif
     if (appInitialized) {
         inst::util::deinitApp();
     }

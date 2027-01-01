@@ -6,8 +6,10 @@
 #include <unordered_set>
 #include "ftpInstall.hpp"
 #include "ui/MainApplication.hpp"
+#include "ui/ftpInstallPage.hpp"
 #include "ui/ftpPage.hpp"
 #include "util/config.hpp"
+#include "util/ftp_bundle.hpp"
 #include "util/ftp_titles.hpp"
 #include "util/lang.hpp"
 #include "util/offline_title_db.hpp"
@@ -242,6 +244,12 @@ namespace inst::ui {
             this->showLiveFolder(inst::ftp::NormalizePath(this->profile.path), std::move(listed), "");
             return;
         }
+        // What an earlier scan has found is shown at once; the new scan completes it.
+        listed = inst::ftp::ListLibraryFolder(this->partial, inst::ftp::NormalizePath(this->profile.path));
+        if (!listed.empty()) {
+            this->showLiveFolder(inst::ftp::NormalizePath(this->profile.path), std::move(listed), "");
+            return;
+        }
         // Scanning starts once the login has worked; see showLiveFolder.
         this->startOperation(Task::Browse, this->profile, this->profile.path, "Connecting to " + this->profile.host + "...");
     }
@@ -301,7 +309,7 @@ namespace inst::ui {
             state = std::to_string(this->library.files.size()) + " files, " + (this->scan ? "updating" :
                 (this->scanFailed ? "not updated since " : "updated ") + FormatDate(this->library.syncedAt));
         else if (this->scan)
-            state = "scanning, " + std::to_string(this->scan->progress.files) + " files so far";
+            state = "scanning, " + std::to_string(std::max<std::size_t>(this->scan->progress.files, this->partial.files.size())) + " files so far";
         else
             state = this->scanFailed ? "scan failed" : "not scanned";
         const std::string selection = this->selectedFiles.empty() ? "" : ", " + std::to_string(this->selectedFiles.size()) + " selected";
@@ -507,6 +515,28 @@ namespace inst::ui {
         this->drawBrowser(entry.name);
     }
 
+    // All files that can be installed: the saved list or, without one, what has
+    // been on screen and what the scan has found.
+    std::vector<inst::ftp::LibraryFile> ftpPage::knownFiles() const {
+        if (this->usingLibrary) return this->library.files;
+        std::vector<inst::ftp::LibraryFile> known = this->partial.files;
+        if (this->scan) {
+            auto found = this->scan->progress.Found();
+            if (found.size() > known.size()) known = std::move(found);
+        }
+        std::unordered_set<std::string> paths;
+        for (const auto& file : known) paths.insert(file.path);
+        const auto addFolder = [&](const std::string& path, const std::vector<inst::ftp::Entry>& listed) {
+            for (const auto& entry : listed) {
+                const std::string full = inst::ftp::JoinPath(path, entry.name);
+                if (!entry.isDirectory && paths.insert(full).second) known.push_back({full, entry.hasSize, entry.size, entry.modified});
+            }
+        };
+        addFolder(this->currentPath, this->entries);
+        if (!this->searchQuery.empty()) addFolder(this->searchReturnPath, this->searchReturnEntries);
+        return known;
+    }
+
     // Installs the selected files, or the focused one when none is selected.
     void ftpPage::startInstall() {
         const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
@@ -517,7 +547,9 @@ namespace inst::ui {
         if (files.empty()) return;
         if (this->queueAddMode) {
             std::vector<std::string> paths;
-            for (const auto& file : files) paths.push_back(file.path);
+            const inst::ftp::BundleOptions options = {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc};
+            for (const auto& item : inst::ftp::FindBundle(files, this->knownFiles(), InstalledPackages(files)))
+                if (inst::ftp::IsIncluded(item, options) && instPage::canEnqueueTitle(item.file.path)) paths.push_back(item.file.path);
             instPage::enqueueTitles(paths);
             instPage::showQueue();
             return;
@@ -526,31 +558,17 @@ namespace inst::ui {
             ShowMessage("main.net.title"_lang, "main.net.desc"_lang);
             return;
         }
-        const std::string question = files.size() == 1
-            ? "inst.target.desc0"_lang + inst::util::shortenString(ftpInstStuff::packageTitle(files[0].path), 32, true) + "inst.target.desc1"_lang
-            : "inst.target.desc00"_lang + std::to_string(files.size()) + "inst.target.desc01"_lang;
-        const int target = mainApp->CreateShowDialog(question, "common.cancel_desc"_lang, {"inst.target.opt0"_lang, "inst.target.opt1"_lang}, false);
-        if (target < 0) return;
+        const auto available = this->knownFiles();
+        files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)));
+        if (files.empty()) return;
 
         // Leave the network to the installation.
         const bool resumeScan = this->scan && !this->scan->done;
         const bool resumeManual = this->scanManual;
         if (resumeScan) this->stopScan();
 
-        // Without a complete list, only these files are known.
-        std::vector<inst::ftp::LibraryFile> available;
-        if (!this->usingLibrary) {
-            available = this->partial.files;
-            const auto addFolder = [&](const std::string& path, const std::vector<inst::ftp::Entry>& listed) {
-                for (const auto& entry : listed)
-                    if (!entry.isDirectory) available.push_back({inst::ftp::JoinPath(path, entry.name), entry.hasSize, entry.size, entry.modified});
-            };
-            addFolder(this->currentPath, this->entries);
-            if (!this->searchQuery.empty()) addFolder(this->searchReturnPath, this->searchReturnEntries);
-        }
-
         // What was not installed stays selected, so that it can be tried again.
-        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, this->usingLibrary ? this->library.files : available, target);
+        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available, inst::config::ftpInstallToNand ? 1 : 0);
         this->selectedFiles.erase(std::remove_if(this->selectedFiles.begin(), this->selectedFiles.end(), [&](const auto& file) {
             return std::find(installed.begin(), installed.end(), file.path) != installed.end();
         }), this->selectedFiles.end());
@@ -719,6 +737,7 @@ namespace inst::ui {
             this->cache = std::make_shared<inst::ftp::ScanCache>();
         } else {
             next->previous = this->unfinished;
+            this->cache->resuming = !this->unfinished.folders.empty();
         }
         next->cache = this->cache;
         Operation* op = next.get();
@@ -730,6 +749,7 @@ namespace inst::ui {
         }
         this->scan = std::move(next);
         this->scanManual = manual;
+        this->partialSavedAt = std::chrono::steady_clock::now();
         this->scanFailed = false;
         this->scanStarted = true;
     }
@@ -749,6 +769,7 @@ namespace inst::ui {
         this->stopScan();
         this->partial = {};
         this->unfinished = {};
+        this->partialSavedFiles = this->partialSavedFolders = 0;
         this->cache = std::make_shared<inst::ftp::ScanCache>();
         this->scanFailed = false;
         this->scanStarted = false;
@@ -765,15 +786,38 @@ namespace inst::ui {
     }
 
     // A long first scan continues where it stopped, also after the app was closed.
-    // Servers that send everything at once are simply asked again.
     void ftpPage::keepUnfinished(Operation& ended) {
-        if (this->usingLibrary || ended.library.recursive || ended.library.folders.size() <= this->unfinished.folders.size()) return;
-        this->unfinished = std::move(ended.library);
-        inst::ftp::SaveLibrary(this->unfinished, inst::ftp::UnfinishedLibraryPath());
+        if (this->usingLibrary) return;
+        if (ended.library.folders.size() > this->unfinished.folders.size()) this->unfinished = std::move(ended.library);
+        this->savePartial();
+    }
+
+    // The app can be closed at any time, so this also runs during a scan. The
+    // files known before may be more than those read again so far.
+    void ftpPage::savePartial() {
+        this->partialSavedAt = std::chrono::steady_clock::now();
+        if (this->partial.files.size() == this->partialSavedFiles && this->unfinished.folders.size() == this->partialSavedFolders) return;
+        inst::ftp::Library saved = this->unfinished;
+        if (saved.host.empty()) {
+            saved.host = this->profile.host;
+            saved.port = this->profile.port;
+            saved.username = this->profile.username;
+            saved.root = inst::ftp::NormalizePath(this->profile.path);
+        }
+        std::unordered_set<std::string> known;
+        for (const auto& file : saved.files) known.insert(file.path);
+        for (const auto& file : this->partial.files)
+            if (known.insert(file.path).second) saved.files.push_back(file);
+        if (saved.files.empty()) return;
+        std::sort(saved.files.begin(), saved.files.end(), [](const auto& a, const auto& b) { return a.path < b.path; });
+        if (!inst::ftp::SaveLibrary(saved, inst::ftp::UnfinishedLibraryPath())) return;
+        this->partialSavedFiles = this->partial.files.size();
+        this->partialSavedFolders = this->unfinished.folders.size();
     }
 
     // Runs once per frame while this page is shown.
     void ftpPage::pollScan() {
+
         if (this->handlingInput || this->operation || this->view != View::Browser) return;
         if (this->scan && this->scan->done.load(std::memory_order_acquire)) {
             this->scan->worker.join();
@@ -781,6 +825,10 @@ namespace inst::ui {
             const std::unique_ptr<Operation> finished = std::move(this->scan);
             this->finishSync(*finished);
             return;
+        }
+        if (this->scan && !this->usingLibrary && std::chrono::steady_clock::now() - this->partialSavedAt > std::chrono::seconds(60)) {
+            this->keepPartial();
+            this->savePartial();
         }
         this->setHeading(this->browserHeading());
     }

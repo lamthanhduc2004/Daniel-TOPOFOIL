@@ -24,6 +24,7 @@ namespace inst::ftp {
         constexpr const char* kOldHeader = "TOPOFOIL-FTP-LIBRARY\t1"; // Without folders.
         constexpr std::int64_t kFullScanSeconds = 7 * 24 * 60 * 60;
         constexpr std::size_t kFewFolders = 200;
+        constexpr std::size_t kFewTrees = 20; // Subfolders of the start folder read with one request each.
         constexpr std::size_t kMaxFiles = 100000;
         constexpr std::size_t kMaxFolders = 60000;
         constexpr std::size_t kMaxDepth = 32;
@@ -447,7 +448,7 @@ namespace inst::ftp {
                 [](const LibraryFolder& folder) { return !folder.hasSubfolders && !folder.modified.empty(); }));
             const bool due = now < previous->fullScanAt || now - previous->fullScanAt > kFullScanSeconds;
             // One request for everything beats reading many folders.
-            const bool fasterAtOnce = previous->recursive && previous->folders.size() - unchanged > kFewFolders;
+            const bool fasterAtOnce = !cache.resuming && previous->recursive && previous->folders.size() - unchanged > kFewFolders;
             if (!LibraryMatches(*previous, profile) || unchanged == 0 || due || fasterAtOnce) previous = nullptr;
             else useList = useList || std::any_of(previous->folders.begin(), previous->folders.end(),
                 [](const LibraryFolder& folder) { return folder.modified.rfind("L:", 0) == 0; });
@@ -483,10 +484,69 @@ namespace inst::ftp {
             if (result.ok) cache.Put(path, entries);
             return result;
         };
+        const auto installable = [](const std::string& folder, const std::vector<Entry>& entries) {
+            std::vector<LibraryFile> batch;
+            for (const auto& entry : entries)
+                if (!entry.isDirectory && !IsHiddenName(entry.name) && IsInstallableName(entry.name))
+                    batch.push_back({JoinPath(folder, entry.name), entry.hasSize, entry.size, entry.modified});
+            return batch;
+        };
+        // Asks for all folders below some folders, each in a single reply. Many
+        // small requests are slow, and some networks block them after a while.
+        const auto readTrees = [&](const std::vector<std::string>& roots) {
+            std::size_t total = 0;
+            progress.atOnce = true;
+            for (const auto& root : roots) {
+                if (cancel.load()) break;
+                progress.SetFolder(root);
+                std::vector<std::string> received;
+                const bool usable = lister->ListTree(root, [&](TreeFolder&& folder) {
+                    if (IsBelowHidden(next.root, folder.path)) return;
+                    // Searchable at once, although the tree is still arriving.
+                    progress.AddFolder(folder.path, installable(folder.path, folder.entries));
+                    received.push_back(folder.path);
+                    cache.Put(folder.path, std::move(folder.entries));
+                });
+                if (!usable) {
+                    for (const auto& folder : received) cache.Remove(folder);
+                    break; // Not supported: read folder by folder.
+                }
+                // Nothing is reported for a folder without subfolders; it is read later.
+                total += received.size();
+            }
+            progress.atOnce = false;
+            // After an interruption it is asked again.
+            cache.askedAtOnce = !cancel.load();
+            if (total == 0) return false;
+            next.recursive = true;
+            cache.atOnce = true;
+            useList = true;
+            lister->UseList();
+            return true;
+        };
         const Status status = ScanFolders(next.root, [&](const std::string& path, std::vector<Entry>& entries) -> Status {
-            // The root is read again until the server was asked for everything.
-            const bool ask = previous == nullptr && !cache.askedAtOnce;
-            if (!(ask && path == next.root) && cache.Get(path, entries)) return {true, false, ""};
+            const bool ask = path == next.root && (previous == nullptr || cache.resuming) && !cache.askedAtOnce;
+            const auto subfolders = [&] {
+                std::vector<std::string> paths;
+                for (const auto& entry : entries)
+                    if (entry.isDirectory && !entry.isSymlink && !IsHiddenName(entry.name)) paths.push_back(JoinPath(path, entry.name));
+                return paths;
+            };
+            // Listing a large start folder can take minutes, so what browsing has
+            // read is used again. With many subfolders one request for everything
+            // is worth it, which includes the start folder.
+            if (cache.Get(path, entries)) {
+                if (!ask) return {true, false, ""};
+                const auto folders = subfolders();
+                if (folders.size() <= kFewTrees) {
+                    progress.AddFolder(path, installable(path, entries));
+                    if (!folders.empty()) {
+                        lister->AllowSlowReplies();
+                        readTrees(folders);
+                    }
+                    return {true, false, ""};
+                }
+            }
             return RetryTransient(connected || cache.askedAtOnce ? waits : std::vector<int>{}, [&](int retry) {
                 if (retry > 0) {
                     lister = connect();
@@ -496,36 +556,13 @@ namespace inst::ftp {
                 if (result.ok && !connected) {
                     connected = true;
                     lister->AllowSlowReplies();
-                    if (ask && std::any_of(entries.begin(), entries.end(),
-                        [](const Entry& entry) { return entry.isDirectory && !IsHiddenName(entry.name); })) {
-                        progress.SetFolder(path);
-                        std::vector<std::string> received;
-                        const bool usable = lister->ListTree(path, [&](TreeFolder&& folder) {
-                            if (IsBelowHidden(next.root, folder.path)) return;
-                            std::vector<LibraryFile> batch;
-                            for (const auto& entry : folder.entries)
-                                if (!entry.isDirectory && !IsHiddenName(entry.name) && IsInstallableName(entry.name))
-                                    batch.push_back({JoinPath(folder.path, entry.name), entry.hasSize, entry.size, entry.modified});
-                            // Searchable at once, although the tree is still arriving.
-                            progress.AddFolder(folder.path, batch);
-                            progress.atOnce = true;
-                            received.push_back(folder.path);
-                            cache.Put(folder.path, std::move(folder.entries));
-                        });
-                        progress.atOnce = false;
-                        if (!usable) {
-                            for (const auto& folder : received) cache.Remove(folder);
-                            received.clear();
+                    if (ask) {
+                        const auto folders = subfolders();
+                        if (!folders.empty() && folders.size() <= kFewTrees) {
+                            progress.AddFolder(path, installable(path, entries));
+                            readTrees(folders);
                         }
-                        // After an interruption it is asked again.
-                        cache.askedAtOnce = !cancel.load();
-                        if (!received.empty()) {
-                            next.recursive = true;
-                            cache.atOnce = true;
-                            useList = true;
-                            lister->UseList();
-                            if (!cache.Get(path, entries)) result = lister->List(path, entries);
-                        }
+                        else if (!folders.empty() && readTrees({path}) && !cache.Get(path, entries)) result = lister->List(path, entries);
                     }
                 }
                 if (result.ok) cache.Put(path, entries);

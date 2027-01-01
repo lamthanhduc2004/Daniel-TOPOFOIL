@@ -42,16 +42,20 @@ namespace inst::ftp {
         RecursiveListParser(const std::string& root, std::function<void(TreeFolder&&)> onFolder);
         // False when this is not a recursive listing of root.
         bool Feed(const char* data, std::size_t size);
+        const std::string& Rejected() const { return rejected; } // The line that made Feed fail.
     private:
         struct Block { TreeFolder folder; bool clean = true; };
         bool ParseLine(const std::string& line);
         std::string top;
         std::function<void(TreeFolder&&)> report;
         std::set<std::string> known; // Folders that a parent has listed and that have not started.
+        std::set<std::string> begun; // Folders that have started.
         std::string rest;
+        std::string rejected;
         Block current;
         Block held;                  // Complete as soon as a later folder has entries.
         bool started = false;
+        bool unnamed = false;        // Inside a block that does not say which folder it is.
         bool afterBlank = true;
         bool failed = false;
     };

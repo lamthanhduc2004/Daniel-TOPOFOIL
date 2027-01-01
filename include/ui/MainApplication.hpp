@@ -29,6 +29,7 @@ namespace inst::ui {
             void RecreateLayouts();
             void RequestThemeReload();
             bool IsUiThread() const { return uiDispatcher.isOwner(); }
+            bool IsDialogOpen() const { return this->rover; }
             bool IsInstallWorkActive() const { return installWorkActive.load(); }
             template<class F> auto RunOnUiThread(F fn) -> std::invoke_result_t<F> { return uiDispatcher.invoke(std::move(fn)); }
             void PostInstallUiUpdate(const std::string& key, std::function<void()> fn) { uiDispatcher.postLatest(key, std::move(fn)); }

@@ -1,4 +1,5 @@
 # These fail with the wrong line endings.
 /tools/dev.sh text eol=lf
+/tools/switch.pl text eol=lf
 /tests/ftp_integration/*.pl text eol=lf
 /tools/dev.cmd text eol=crlf

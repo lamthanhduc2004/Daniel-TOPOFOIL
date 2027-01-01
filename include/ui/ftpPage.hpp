@@ -97,6 +97,9 @@ namespace inst::ui {
             std::chrono::steady_clock::time_point detailSince{};
             std::unique_ptr<Operation> operation; // Blocks the page until it is done.
             std::unique_ptr<Operation> scan;      // Refreshes the list in the background.
+            std::size_t partialSavedFiles = 0;
+            std::size_t partialSavedFolders = 0;
+            std::chrono::steady_clock::time_point partialSavedAt{};
             bool scanManual = false;     // Asked for by the user, who wants to see the result.
             bool scanFailed = false;
             bool scanStarted = false;    // For this connection, since the app was opened.
@@ -134,6 +137,7 @@ namespace inst::ui {
             void toggleSelection(const inst::ftp::Entry& entry);
             void showOptions();
             void startInstall();
+            std::vector<inst::ftp::LibraryFile> knownFiles() const;
             void startSearch();
             void showSearch(const std::string& query, const std::string& selectName = "");
             void leaveSearch();
@@ -156,6 +160,7 @@ namespace inst::ui {
             void pollScan();
             void askScan();
             void keepPartial();
+            void savePartial();
             void keepUnfinished(Operation& ended);
             void showLiveFolder(const std::string& path, std::vector<inst::ftp::Entry> listed, const std::string& selectName);
             std::string nearestFolder(std::string path) const;

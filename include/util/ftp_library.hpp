@@ -89,6 +89,7 @@ namespace inst::ftp {
         // Only used by the scan.
         bool askedAtOnce = false; // Whether "LIST -R" has been tried to the end.
         bool atOnce = false;      // Whether it worked.
+        bool resuming = false;    // The previous list is from a scan that did not end.
     private:
         mutable std::mutex mutex;
         std::map<std::string, std::vector<Entry>> folders;

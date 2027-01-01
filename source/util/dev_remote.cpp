@@ -1,0 +1,298 @@
+#ifdef DEV_REMOTE
+#include "util/dev_remote.hpp"
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <chrono>
+#include <condition_variable>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <deque>
+#include <mutex>
+#include <netinet/in.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_image.h>
+#include <switch.h>
+#include "ui/MainApplication.hpp"
+#include "util/dev_remote_server.hpp"
+#include "util/dev_speed.hpp"
+
+// The Makefile links with --wrap for these, so the pages and Plutonium stay unchanged.
+extern "C" {
+    void __real_padUpdate(PadState* pad);
+    void __real_SDL_RenderPresent(SDL_Renderer* renderer);
+    Result __real_swkbdShow(SwkbdConfig* config, char* out, size_t size);
+}
+
+namespace inst::dev
+{
+    namespace {
+        constexpr std::uint16_t kPort = 28780;
+        constexpr int kPressFrames = 3;
+        constexpr int kSettleFrames = 4;
+        constexpr std::size_t kLogLines = 4000;
+        const char* const kSlots[] = {"cyberfoil-dev-a.nro", "cyberfoil-dev-b.nro"};
+
+        Server g_server;
+        std::string g_folder = "sdmc:/switch/";
+        int g_slot = -1;
+        const auto g_started = std::chrono::steady_clock::now();
+
+        std::mutex g_mutex;
+        std::condition_variable g_changed;
+        // Buttons stay down for whole frames, as on a real controller, because one
+        // frame can read the controller more than once.
+        std::atomic<u64> g_buttons{0};
+        int g_framesDown = 0;
+        int g_framesSettle = 0;
+        bool g_wantShot = false;
+        std::vector<std::uint8_t> g_shot;
+        std::string g_keyboardText;
+        bool g_hasKeyboardText = false;
+        std::deque<std::string> g_log;
+        std::atomic<bool> g_wantClose{false};
+        std::atomic<bool> g_closing{false};
+
+        struct Button { const char* name; u64 value; };
+        constexpr Button kButtons[] = {
+            {"A", HidNpadButton_A}, {"B", HidNpadButton_B}, {"X", HidNpadButton_X}, {"Y", HidNpadButton_Y},
+            {"L", HidNpadButton_L}, {"R", HidNpadButton_R}, {"ZL", HidNpadButton_ZL}, {"ZR", HidNpadButton_ZR},
+            {"PLUS", HidNpadButton_Plus}, {"MINUS", HidNpadButton_Minus},
+            {"UP", HidNpadButton_Up}, {"DOWN", HidNpadButton_Down}, {"LEFT", HidNpadButton_Left}, {"RIGHT", HidNpadButton_Right},
+            {"LSTICK", HidNpadButton_StickL}, {"RSTICK", HidNpadButton_StickR},
+        };
+
+        // "A" or "DOWN 30": a button and, optionally, how many frames to hold it.
+        Reply Press(const std::string& arguments)
+        {
+            const auto space = arguments.find(' ');
+            const std::string name = arguments.substr(0, space);
+            const int frames = space == std::string::npos ? kPressFrames : std::atoi(arguments.c_str() + space);
+            u64 value = 0;
+            for (const auto& button : kButtons) if (name == button.name) value = button.value;
+            if (value == 0) return {false, "Unknown button", {}};
+            if (frames < 1 || frames > 600) return {false, "Hold for 1 to 600 frames", {}};
+
+            std::unique_lock lock(g_mutex);
+            g_framesDown = frames;
+            g_framesSettle = kSettleFrames;
+            g_buttons = value;
+            if (!g_changed.wait_for(lock, std::chrono::seconds(15), [] { return g_framesDown == 0 && g_framesSettle == 0; })) {
+                g_buttons = 0;
+                g_framesDown = g_framesSettle = 0;
+                return {false, "The app did not draw for 15 seconds", {}};
+            }
+            return {};
+        }
+
+        Reply Screenshot()
+        {
+            std::unique_lock lock(g_mutex);
+            g_shot.clear();
+            g_wantShot = true;
+            if (!g_changed.wait_for(lock, std::chrono::seconds(15), [] { return !g_wantShot; })) {
+                g_wantShot = false;
+                return {false, "The app did not draw for 15 seconds", {}};
+            }
+            if (g_shot.empty()) return {false, "Could not read the screen", {}};
+            return {true, "png", std::move(g_shot)};
+        }
+
+        // Runs on the drawing thread, just before the frame is shown.
+        void Capture(SDL_Renderer* renderer)
+        {
+            int width = 0, height = 0;
+            if (SDL_GetRendererOutputSize(renderer, &width, &height) != 0) return;
+            SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 24, SDL_PIXELFORMAT_RGB24);
+            if (!surface) return;
+            std::vector<std::uint8_t> png(static_cast<std::size_t>(width) * height * 3 + 65536);
+            if (SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_RGB24, surface->pixels, surface->pitch) == 0) {
+                if (SDL_RWops* out = SDL_RWFromMem(png.data(), static_cast<int>(png.size()))) {
+                    if (IMG_SavePNG_RW(surface, out, 0) == 0) {
+                        png.resize(static_cast<std::size_t>(SDL_RWtell(out)));
+                        g_shot = std::move(png);
+                    }
+                    SDL_RWclose(out);
+                }
+            }
+            SDL_FreeSurface(surface);
+        }
+
+        bool WaitUntilClosing()
+        {
+            g_wantClose = true;
+            for (int i = 0; i < 100 && !g_closing; i++) svcSleepThread(50'000'000);
+            if (!g_closing) g_wantClose = false;
+            return g_closing;
+        }
+
+        Reply Load(const std::string& name, std::size_t size, const Server::Read& read)
+        {
+            if (name == "RECEIVE") return TestReceive(size, read);
+            if (!envHasNextLoad()) return {false, "This launcher cannot start another build", {}};
+            if (inst::ui::mainApp->IsInstallWorkActive()) return {false, "An installation is running", {}};
+            // The running file stays open, so the two names take turns.
+            const int slot = g_slot == 0 ? 1 : 0;
+            const std::string path = g_folder + kSlots[slot];
+            FILE* file = std::fopen(path.c_str(), "wb");
+            if (!file) return {false, "Could not write to the SD card", {}};
+            std::vector<std::uint8_t> buffer(1024 * 1024);
+            std::size_t done = 0;
+            bool valid = true;
+            while (valid && done < size) {
+                const std::size_t wanted = std::min(buffer.size(), size - done);
+                valid = read(buffer.data(), wanted) == wanted && std::fwrite(buffer.data(), 1, wanted, file) == wanted;
+                if (valid && done == 0) valid = wanted > 0x14 && std::memcmp(buffer.data() + 0x10, "NRO0", 4) == 0;
+                done += wanted;
+            }
+            if (std::fclose(file) != 0) valid = false;
+            if (!valid) {
+                std::remove(path.c_str());
+                return {false, "The file is not a complete NRO", {}};
+            }
+            char host[20];
+            std::snprintf(host, sizeof(host), "%08x_NXLINK_", static_cast<unsigned>(__nxlink_host.s_addr));
+            if (R_FAILED(envSetNextLoad(path.c_str(), (path + " " + host).c_str()))) return {false, "Could not select the new build", {}};
+            if (!WaitUntilClosing()) return {false, "The app is busy or shows a dialog", {}};
+            return {true, kSlots[slot], {}};
+        }
+
+        Reply Command(const std::string& name, const std::string& arguments)
+        {
+            if (name == "DOWNLOAD") return TestDownload(arguments);
+            if (name == "PARALLEL") return TestParallel(arguments);
+            if (name == "MODE") {
+                const bool wlan = arguments.find("wlan") != std::string::npos, boost = arguments.find("boost") != std::string::npos;
+                const Result first = appletSetWirelessPriorityMode(wlan ? AppletWirelessPriorityMode_OptimizedForWlan : AppletWirelessPriorityMode_Default);
+                const Result second = appletSetCpuBoostMode(boost ? ApmCpuBoostMode_FastLoad : ApmCpuBoostMode_Normal);
+                s32 signal = 0;
+                if (R_SUCCEEDED(wlaninfInitialize())) {
+                    wlaninfGetRSSI(&signal);
+                    wlaninfExit();
+                }
+                char text[96];
+                std::snprintf(text, sizeof(text), "wireless 0x%x, cpu 0x%x, signal %d dBm", first, second, static_cast<int>(signal));
+                return {R_SUCCEEDED(first) && R_SUCCEEDED(second), text, {}};
+            }
+            if (name == "UDP") return TestUdp(arguments);
+            if (name == "WRITE") return TestWrite(arguments);
+            if (name == "NETWORK") return SetNetwork(arguments);
+            if (name == "PRESS") return Press(arguments);
+            if (name == "SHOT") return Screenshot();
+            if (name == "PING") {
+                const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - g_started).count();
+                return {true, std::string(g_slot < 0 ? "other" : kSlots[g_slot]) + " up " + std::to_string(seconds) + "s " + APP_VERSION_FULL +
+                    (appletGetAppletType() == AppletType_Application ? " application" : " applet"), {}};
+            }
+            if (name == "TEXT") {
+                std::lock_guard lock(g_mutex);
+                g_keyboardText = arguments;
+                g_hasKeyboardText = true;
+                return {};
+            }
+            if (name == "LOG") {
+                std::lock_guard lock(g_mutex);
+                Reply reply;
+                for (const auto& line : g_log) {
+                    reply.data.insert(reply.data.end(), line.begin(), line.end());
+                    reply.data.push_back('\n');
+                }
+                return reply;
+            }
+            if (name == "QUIT") {
+                if (inst::ui::mainApp->IsInstallWorkActive()) return {false, "An installation is running", {}};
+                if (!WaitUntilClosing()) return {false, "The app is busy or shows a dialog", {}};
+                return {};
+            }
+            return {false, "Unknown command", {}};
+        }
+    }
+
+    void Start(int argc, char** argv)
+    {
+        if (argc > 0 && argv[0]) {
+            const std::string path = argv[0];
+            const auto slash = path.rfind('/');
+            const std::string file = slash == std::string::npos ? path : path.substr(slash + 1);
+            for (int i = 0; i < 2; i++) if (file == kSlots[i]) g_slot = i;
+            if (g_slot >= 0 && slash != std::string::npos) g_folder = path.substr(0, slash + 1);
+        }
+        if (__nxlink_host.s_addr != 0) appletSetAutoSleepDisabled(true);
+    }
+
+    void AttachToUi()
+    {
+        inst::ui::mainApp->AddThread([] {
+            if (!g_wantClose || g_closing || inst::ui::mainApp->IsDialogOpen()) return;
+            inst::ui::mainApp->Close(); // Refuses while the library is being refreshed.
+            g_closing = !inst::ui::mainApp->IsShown();
+        });
+        if (g_server.Start(kPort, __nxlink_host.s_addr, Command, Load)) Log("Remote control ready");
+    }
+
+    void Stop()
+    {
+        g_server.Stop();
+        if (__nxlink_host.s_addr != 0) appletSetAutoSleepDisabled(false);
+    }
+
+    void Log(const char* format, ...)
+    {
+        char text[512];
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_started).count();
+        const int start = std::snprintf(text, sizeof(text), "%7.2f  ", seconds);
+        va_list arguments;
+        va_start(arguments, format);
+        std::vsnprintf(text + start, sizeof(text) - start, format, arguments);
+        va_end(arguments);
+        std::lock_guard lock(g_mutex);
+        g_log.emplace_back(text);
+        if (g_log.size() > kLogLines) g_log.pop_front();
+    }
+}
+
+extern "C" void __wrap_padUpdate(PadState* pad)
+{
+    __real_padUpdate(pad);
+    pad->buttons_cur |= inst::dev::g_buttons.load();
+}
+
+extern "C" void __wrap_SDL_RenderPresent(SDL_Renderer* renderer)
+{
+    using namespace inst::dev;
+    {
+        std::lock_guard lock(g_mutex);
+        if (g_wantShot && !g_closing) {
+            Capture(renderer);
+            g_wantShot = false;
+            g_changed.notify_all();
+        }
+        if (g_framesDown > 0) {
+            if (--g_framesDown == 0) g_buttons = 0;
+        } else if (g_framesSettle > 0 && --g_framesSettle == 0) {
+            g_changed.notify_all();
+        }
+    }
+    __real_SDL_RenderPresent(renderer);
+}
+
+// The system keyboard is outside the app, so TEXT answers it in advance.
+extern "C" Result __wrap_swkbdShow(SwkbdConfig* config, char* out, size_t size)
+{
+    using namespace inst::dev;
+    {
+        std::lock_guard lock(g_mutex);
+        if (g_hasKeyboardText && size > 0) {
+            std::snprintf(out, size, "%s", g_keyboardText.c_str());
+            g_hasKeyboardText = false;
+            // The app resets its controller now and would see the button pressed again.
+            g_buttons = 0;
+            return 0;
+        }
+    }
+    return __real_swkbdShow(config, out, size);
+}
+#endif
