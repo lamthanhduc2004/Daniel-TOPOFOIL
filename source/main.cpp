@@ -1,5 +1,6 @@
 #include <thread>
 #include "switch.h"
+#include "util/app_update.hpp"
 #include "util/debug.h"
 #include "util/error.hpp"
 #include "ui/MainApplication.hpp"
@@ -27,7 +28,7 @@ int main(int argc, char* argv[])
         auto main = inst::ui::MainApplication::New(renderer);
         std::thread updateThread;
         std::thread offlineDbUpdateCheckThread;
-        if (inst::config::autoUpdate && inst::util::getIPAddress() != "1.0.0.127") updateThread = std::thread(inst::util::checkForAppUpdate);
+        if (inst::config::autoUpdate && inst::util::getIPAddress() != "1.0.0.127") updateThread = std::thread([] { inst::update::Check(); });
         inst::offline::dbupdate::ResetStartupCheckState();
         if (inst::config::offlineDbAutoCheckOnStartup && inst::util::getIPAddress() != "1.0.0.127") {
             offlineDbUpdateCheckThread = std::thread([]() {
@@ -41,6 +42,7 @@ int main(int argc, char* argv[])
         #endif
         main->ShowWithFadeIn();
         main->ftppage->stopBackgroundWork();
+        inst::update::Cancel();
         if (updateThread.joinable()) {
             updateThread.join();
         }

@@ -5,6 +5,7 @@
 #include "util/lan_discovery.hpp"
 #include "util/theme.hpp"
 #include <thread>
+#include "util/app_release.hpp"
 
 using namespace pu::ui::elm;
 namespace inst::ui {
@@ -17,7 +18,7 @@ namespace inst::ui {
             void ShowThemePicker();
             PU_SMART_CTOR(optionsPage)
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);
-            static void askToUpdate(std::vector<std::string> updateInfo);
+            static void askToUpdate(const inst::update::Release& release);
             Image::Ref titleImage;
             TextBlock::Ref appVersionText;
             TextBlock::Ref timeText;

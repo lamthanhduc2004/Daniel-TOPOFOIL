@@ -25,6 +25,8 @@ test:
 	$(OUT)-ui
 	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_queue_tests.cpp $(ROOT)/source/util/ftp_queue.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-queue
 	$(OUT)-ftp-queue
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include app_release_tests.cpp $(ROOT)/source/util/app_release.cpp -o $(OUT)-app-release
+	$(OUT)-app-release
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include file_contents_tests.cpp -o $(OUT)-contents
 	$(OUT)-contents
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include install_queue_tests.cpp -o $(OUT)-queue

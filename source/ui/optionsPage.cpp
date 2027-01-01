@@ -10,6 +10,7 @@
 #include "ui/optionsPage.hpp"
 #include "util/util.hpp"
 #include "util/config.hpp"
+#include "util/app_update.hpp"
 #include "util/curl.hpp"
 #include "util/offline_db_update.hpp"
 #include "util/unzip.hpp"
@@ -546,46 +547,29 @@ namespace inst::ui {
         }
     }
 
-    void optionsPage::askToUpdate(std::vector<std::string> updateInfo) {
-            const std::string version = updateInfo.empty() ? std::string() : updateInfo[0];
-            const std::string downloadUrl = updateInfo.size() > 1 ? updateInfo[1] : std::string();
-            const std::string releaseNotes = updateInfo.size() > 2 ? updateInfo[2] : "No changelog available for this release.";
+    void optionsPage::askToUpdate(const inst::update::Release& release) {
+        const std::string& version = release.version;
+        int choice;
+        while ((choice = mainApp->CreateShowDialog("options.update.title"_lang, "options.update.desc0"_lang + version + "options.update.desc1"_lang,
+            {"options.update.opt0"_lang, "View Changelog", "common.cancel"_lang}, false)) == 1)
+            ShowPagedTextDialog("Changelog " + version, release.notes.empty() ? "No changelog available for this release." : release.notes);
+        if (choice != 0) return;
 
-            while (true) {
-                int choice = mainApp->CreateShowDialog(
-                    "options.update.title"_lang,
-                    "options.update.desc0"_lang + version + "options.update.desc1"_lang,
-                    {"options.update.opt0"_lang, "View Changelog", "common.cancel"_lang},
-                    false);
-
-                if (choice == 1) {
-                    ShowPagedTextDialog("Changelog " + version, releaseNotes);
-                    continue;
-                }
-
-                if (choice != 0)
-                    break;
-
-                inst::ui::instPage::loadInstallScreen();
-                inst::ui::instPage::setTopInstInfoText("options.update.top_info"_lang + version);
-                inst::ui::instPage::setInstBarPerc(0);
-                inst::ui::instPage::setInstInfoText("options.update.bot_info"_lang + version);
-                try {
-                    std::string downloadName = inst::config::appDir + "/temp_download.zip";
-                    inst::curl::downloadFile(downloadUrl, downloadName.c_str(), 0, true);
-                    romfsExit();
-                    inst::ui::instPage::setInstInfoText("options.update.bot_info2"_lang + version);
-                    inst::zip::extractFile(downloadName, "sdmc:/");
-                    std::filesystem::remove(downloadName);
-                    mainApp->CreateShowDialog("options.update.complete"_lang, "options.update.end_desc"_lang, {"common.ok"_lang}, false);
-                } catch (...) {
-                    mainApp->CreateShowDialog("options.update.failed"_lang, "options.update.end_desc"_lang, {"common.ok"_lang}, false);
-                }
-                mainApp->FadeOut();
-                mainApp->Close();
-                break;
-            }
-        return;
+        inst::ui::instPage::loadInstallScreen();
+        inst::ui::instPage::setTopInstInfoText("options.update.top_info"_lang + version);
+        inst::ui::instPage::setInstInfoText("options.update.bot_info"_lang + version);
+        inst::ui::instPage::setInstBarPerc(0);
+        const std::string error = inst::update::Install(release, [](std::uint64_t done, std::uint64_t total) {
+            inst::ui::instPage::setInstBarPerc(static_cast<double>(done) * 100.0 / static_cast<double>(total));
+        });
+        if (!error.empty()) {
+            mainApp->CreateShowDialog("options.update.failed"_lang, error + "\nThe installed version has not been changed.", {"common.ok"_lang}, false);
+            inst::ui::instPage::loadMainMenu();
+            return;
+        }
+        mainApp->CreateShowDialog("options.update.complete"_lang, envHasNextLoad() ? "The new version will now start." : "options.update.end_desc"_lang, {"common.ok"_lang}, false);
+        mainApp->FadeOut();
+        mainApp->Close();
     }
 
     std::string optionsPage::getMenuOptionIcon(bool ourBool) {
@@ -703,8 +687,10 @@ namespace inst::ui {
             return;
         }
 
+        addItem("options.menu_items.auto_update"_lang, true, inst::config::autoUpdate);
         addItem("options.menu_items.gay_option"_lang, true, inst::config::gayMode);
         addItem("options.menu_items.language"_lang + this->getMenuLanguage(inst::config::languageSetting), false, false);
+        addItem("options.menu_items.check_update"_lang, false, false);
         addItem("options.menu_items.credits"_lang, false, false);
         std::string themeName = inst::config::themeFile.empty() ? "options.theme_default"_lang : inst::theme::Name();
         for (const auto& choice : inst::theme::Discover(inst::config::appDir)) {
@@ -763,8 +749,8 @@ namespace inst::ui {
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         this->refreshOptions();
-        this->menu->SetSelectedIndex(3);
-        this->lockedMenuIndex = 3;
+        this->menu->SetSelectedIndex(5);
+        this->lockedMenuIndex = 5;
     }
 
     void optionsPage::handleThemeListInput(u64 down, pu::ui::Touch pos) {
@@ -1315,7 +1301,6 @@ namespace inst::ui {
             }
             std::string keyboardResult;
             int rc;
-            std::vector<std::string> downloadUrl;
             std::vector<std::string> languageList;
             int selectedIndex = this->menu->GetSelectedIndex();
             if (this->selectedSection == 0) {
@@ -1327,7 +1312,7 @@ namespace inst::ui {
                 if ((selectedIndex < 0) || (selectedIndex >= static_cast<int>(sizeof(kRemoteMap) / sizeof(kRemoteMap[0])))) return;
                 selectedIndex = kRemoteMap[selectedIndex];
             } else {
-                static const int kSystemMap[] = {5, 16, 18, 30}; // Without 4 and 17, the updates from updateRepo.
+                static const int kSystemMap[] = {4, 5, 16, 17, 18, 30};
                 if ((selectedIndex < 0) || (selectedIndex >= static_cast<int>(sizeof(kSystemMap) / sizeof(kSystemMap[0])))) return;
                 selectedIndex = kSystemMap[selectedIndex];
             }
@@ -1670,12 +1655,16 @@ namespace inst::ui {
                         inst::ui::mainApp->CreateShowDialog("main.net.title"_lang, "main.net.desc"_lang, {"common.ok"_lang}, true);
                         break;
                     }
-                    downloadUrl = inst::util::checkForAppUpdate();
-                    if (!downloadUrl.size()) {
-                        mainApp->CreateShowDialog("options.update.title_check_fail"_lang, "options.update.desc_check_fail"_lang, {"common.ok"_lang}, false);
-                        break;
+                    switch (inst::update::Check()) {
+                        case inst::update::Result::Found:
+                            if (const auto release = inst::update::TakeFound()) askToUpdate(*release);
+                            break;
+                        case inst::update::Result::Current:
+                            mainApp->CreateShowDialog("options.update.title_check_fail"_lang, "options.update.desc_check_fail"_lang, {"common.ok"_lang}, false);
+                            break;
+                        default:
+                            mainApp->CreateShowDialog("options.update.title_check_fail"_lang, "GitHub could not be reached, or has no release of this app.", {"common.ok"_lang}, false);
                     }
-                    this->askToUpdate(downloadUrl);
                     break;
                 case 18:
                     inst::ui::mainApp->CreateShowDialog("options.credits.title"_lang, "options.credits.desc"_lang, {"common.close"_lang}, true);

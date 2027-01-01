@@ -17,6 +17,7 @@
 #   installed            titles on the console and what the server has for them
 #   dryrun [off]         installations stop after reading the file; counts the files on the SD card
 #   find TEXT            files in the saved list whose path contains the text
+#   https URL            downloads with a certificate check, as app updates do; shows the SHA-256
 #   leak                 does not close the ssl service this time; see "free handles" of ping
 #   pretend TITLE_ID     lists updates and DLC as if this game were installed
 #   queue [missing]      files waiting; "missing" adds one that does not exist
@@ -183,7 +184,7 @@ sub run {
         print +(request(uc $name))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|dryrun)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|dryrun|https)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

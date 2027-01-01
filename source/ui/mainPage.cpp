@@ -18,6 +18,7 @@
 #include "ui/bottomHint.hpp"
 
 #include "util/theme.hpp"
+#include "util/app_update.hpp"
 
 #define COLOR(hex) inst::theme::Palette(hex)
 
@@ -214,9 +215,11 @@ namespace inst::ui {
             tin::data::NUM_BUFFER_SEGMENTS = 128;
         }
         if (!updateFinished && (!inst::config::autoUpdate || inst::util::getIPAddress() == "1.0.0.127")) updateFinished = true;
-        if (!updateFinished && menuLoaded && inst::config::updateInfo.size()) {
-            updateFinished = true;
-            optionsPage::askToUpdate(inst::config::updateInfo);
+        if (!updateFinished && menuLoaded) {
+            if (const auto release = inst::update::TakeFound()) {
+                updateFinished = true;
+                optionsPage::askToUpdate(*release);
+            }
         }
         if (!offlineDbUpdateCheckFinished && (!inst::config::offlineDbAutoCheckOnStartup || inst::util::getIPAddress() == "1.0.0.127"))
             offlineDbUpdateCheckFinished = true;

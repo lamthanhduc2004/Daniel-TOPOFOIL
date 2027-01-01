@@ -1,0 +1,65 @@
+name: Release CYBER-TOPOFOIL
+
+# Pushing a tag such as v1.6.0 builds the app and publishes it as a release,
+# which installed apps then offer as an update. The text of the tag becomes
+# the changelog.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: devkitpro/devkita64:latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compare the tag with the version in the Makefile
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -nE 's/^APP_VERSION[[:space:]]*:=[[:space:]]*([0-9.]+)[[:space:]]*$/\1/p' Makefile | head -1)"
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME, but APP_VERSION is $version"; exit 1; }
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          dkp-pacman -S --noconfirm --needed switch-ntfs-3g switch-lwext4
+          make -j"$(nproc)" RELEASE=1
+          test -s cyberfoil.nro
+          ! grep -aq 'cyberfoil-dev-a.nro' cyberfoil.nro
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cyberfoil
+          path: cyberfoil.nro
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: cyberfoil
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.txt
+          gh release create "$GITHUB_REF_NAME" cyberfoil.nro --verify-tag --latest --title "CYBER-TOPOFOIL $GITHUB_REF_NAME" --notes-file notes.txt

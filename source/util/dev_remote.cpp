@@ -1,6 +1,7 @@
 #ifdef DEV_REMOTE
 #include "util/dev_remote.hpp"
 #include "util/ftp_queue.hpp"
+#include "util/app_update.hpp"
 #include "util/curl.hpp"
 #include "util/ftp_bundle.hpp"
 #include "ui/ftpInstallPage.hpp"
@@ -227,6 +228,11 @@ namespace inst::dev
                 for (const auto& file : library.files)
                     if (lines.size() < 60000 && file.path.find(arguments) != std::string::npos) lines += std::to_string(file.size / 1048576) + " MB  " + file.path + "\n";
                 return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
+            if (name == "HTTPS") {
+                std::string hash;
+                const std::string error = inst::update::Fetch(arguments, 64 * 1024 * 1024, nullptr, "", &hash, {});
+                return {error.empty(), error.empty() ? hash : error, {}};
             }
             if (name == "LEAK") {
                 inst::curl::leakOnStop = true;
