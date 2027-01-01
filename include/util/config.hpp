@@ -5,6 +5,9 @@
 #include <vector>
 
 namespace inst::config {
+    // GitHub repository ("owner/name") whose releases replace this app. Empty: no updates.
+    // The original CyberFoil must not stand here, its releases lack the FTP client.
+    static const std::string updateRepo = "";
     static const std::string appDir = "sdmc:/switch/CyberFoil";
     static const std::string configPath = appDir + "/config.json";
     static const std::string remotesDir = appDir + "/remotes";

@@ -88,6 +88,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Gọi `RestartFrame()` sau khi vẽ khung hình từ trong `onInput`** (hộp thoại, màn hình cài), nếu không khung cũ bị in chồng.
 - **Dùng `inst::curl::Start()` và `Stop()` thay cho `curl_global_init`.** Trình nạp homebrew giữ nguyên tiến trình khi đổi app, nên dịch vụ nào không đóng thì bị giữ lại mãi.
 - **"Inside XCI" chọn update và DLC nằm chung file XCI/XCZ.** Chỉ biết trong file có gì sau khi mở nó, nên màn hình cài ghi dung lượng "up to". File không chứa game thì luôn cài hết. Lựa chọn được nhớ, và lưu cho từng file trong hàng chờ.
+- **Tên hiện trong menu là CYBER-TOPOFOIL** (bản thử thêm chữ DEV), đặt ở `APP_TITLE` trong `Makefile`. Tên file và thư mục `/switch/CyberFoil` giữ nguyên để không mất cài đặt.
+- **App không tự cập nhật.** Bản phát hành của CyberFoil gốc không có phần FTP, nên đã bỏ hai dòng cập nhật trong cài đặt. Khi có bản phát hành riêng thì điền `updateRepo` trong `config.hpp` và thêm lại hai dòng đó trong `optionsPage.cpp`.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.

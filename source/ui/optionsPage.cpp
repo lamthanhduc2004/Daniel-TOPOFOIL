@@ -703,10 +703,8 @@ namespace inst::ui {
             return;
         }
 
-        addItem("options.menu_items.auto_update"_lang, true, inst::config::autoUpdate);
         addItem("options.menu_items.gay_option"_lang, true, inst::config::gayMode);
         addItem("options.menu_items.language"_lang + this->getMenuLanguage(inst::config::languageSetting), false, false);
-        addItem("options.menu_items.check_update"_lang, false, false);
         addItem("options.menu_items.credits"_lang, false, false);
         std::string themeName = inst::config::themeFile.empty() ? "options.theme_default"_lang : inst::theme::Name();
         for (const auto& choice : inst::theme::Discover(inst::config::appDir)) {
@@ -765,8 +763,8 @@ namespace inst::ui {
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         this->refreshOptions();
-        this->menu->SetSelectedIndex(5);
-        this->lockedMenuIndex = 5;
+        this->menu->SetSelectedIndex(3);
+        this->lockedMenuIndex = 3;
     }
 
     void optionsPage::handleThemeListInput(u64 down, pu::ui::Touch pos) {
@@ -1329,7 +1327,7 @@ namespace inst::ui {
                 if ((selectedIndex < 0) || (selectedIndex >= static_cast<int>(sizeof(kRemoteMap) / sizeof(kRemoteMap[0])))) return;
                 selectedIndex = kRemoteMap[selectedIndex];
             } else {
-                static const int kSystemMap[] = {4, 5, 16, 17, 18, 30};
+                static const int kSystemMap[] = {5, 16, 18, 30}; // Without 4 and 17, the updates from updateRepo.
                 if ((selectedIndex < 0) || (selectedIndex >= static_cast<int>(sizeof(kSystemMap) / sizeof(kSystemMap[0])))) return;
                 selectedIndex = kSystemMap[selectedIndex];
             }
