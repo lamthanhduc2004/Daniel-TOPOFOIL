@@ -204,7 +204,8 @@ namespace tin::install
                     if (inst::ui::instPage::isInstallCancelRequested())
                         THROW_FORMAT("Installation canceled.");
                     nx::ncm::ContentStorage contentStorage(m_destStorageId);
-                    if (contentStorage.Has(record.content_id)) {
+                    const bool existed = contentStorage.Has(record.content_id);
+                    if (existed && !m_replaceExisting) {
                         LOG_DEBUG("NCA already installed. Skipping %s\n", tin::util::GetNcaIdString(record.content_id).c_str());
                         inst::diag::NoteStep("Install phase: skip existing NCA " + tin::util::GetNcaIdString(record.content_id));
                         continue;
@@ -213,7 +214,8 @@ namespace tin::install
                     LOG_DEBUG("Installing from %s\n", tin::util::GetNcaIdString(record.content_id).c_str());
                     inst::diag::NoteStep("Install phase: writing NCA " + tin::util::GetNcaIdString(record.content_id));
                     this->InstallNCA(record.content_id);
-                    TrackSessionInstalledNca(record.content_id);
+                    // A replaced copy belongs to the installed title, so a later failure must not remove it.
+                    if (!existed) TrackSessionInstalledNca(record.content_id);
                 }
             }
             if (inst::ui::instPage::isInstallCancelRequested()) THROW_FORMAT("Installation canceled.");

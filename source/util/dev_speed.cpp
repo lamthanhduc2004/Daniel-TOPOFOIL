@@ -239,5 +239,39 @@ namespace inst::dev
         if (R_FAILED(result)) reply.text = Format("Write failed: 0x%x", result) + reply.text;
         return reply;
     }
+
+    Reply CheckContent(const std::string& arguments)
+    {
+        const u64 base = std::strtoull(arguments.c_str(), nullptr, 16);
+        if (base == 0 || (base & 0xFFF) != 0) return {false, "Give the title ID of a game", {}};
+        if (R_FAILED(ncmInitialize())) return {false, "No access to the content service", {}};
+        std::string text;
+        for (const NcmStorageId id : {NcmStorageId_SdCard, NcmStorageId_BuiltInUser}) {
+            NcmContentMetaDatabase database{};
+            NcmContentStorage storage{};
+            if (R_FAILED(ncmOpenContentMetaDatabase(&database, id))) continue;
+            if (R_SUCCEEDED(ncmOpenContentStorage(&storage, id))) {
+                std::vector<NcmContentMetaKey> keys(256);
+                s32 total = 0, count = 0;
+                if (R_FAILED(ncmContentMetaDatabaseList(&database, &total, &count, keys.data(), keys.size(), NcmContentMetaType_Unknown, 0, base, base + 0x1FFF, NcmContentInstallType_Full))) count = 0;
+                for (s32 i = 0; i < count; i++) {
+                    std::vector<NcmContentInfo> infos(64);
+                    s32 found = 0, good = 0;
+                    if (R_FAILED(ncmContentMetaDatabaseListContentInfo(&database, &found, infos.data(), infos.size(), &keys[i], 0))) found = 0;
+                    for (s32 k = 0; k < found; k++) {
+                        u64 expected = 0;
+                        s64 size = -1;
+                        ncmContentInfoSizeToU64(&infos[k], &expected);
+                        if (R_SUCCEEDED(ncmContentStorageGetSizeFromContentId(&storage, &size, &infos[k].content_id)) && static_cast<u64>(size) == expected) good++;
+                    }
+                    text += Format("; %s %016lx v%u: %d of %d files complete", id == NcmStorageId_SdCard ? "sd" : "nand", keys[i].id, keys[i].version, good, found);
+                }
+                ncmContentStorageClose(&storage);
+            }
+            ncmContentMetaDatabaseClose(&database);
+        }
+        ncmExit();
+        return {true, text.empty() ? "not installed" : text.substr(2), {}};
+    }
 }
 #endif

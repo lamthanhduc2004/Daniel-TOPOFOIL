@@ -14,14 +14,16 @@ namespace inst::ui {
             ftpInstallPage(std::vector<inst::ftp::BundleItem> items);
             PU_SMART_CTOR(ftpInstallPage)
             // UI thread only. Returns the files in installation order, or nothing when
-            // the user went back. The choices are remembered in the settings.
-            static std::vector<inst::ftp::LibraryFile> Ask(std::vector<inst::ftp::BundleItem> items);
+            // the user went back. The choices are remembered in the settings, except
+            // for installing again what is installed.
+            static std::vector<inst::ftp::LibraryFile> Ask(std::vector<inst::ftp::BundleItem> items, bool& reinstall);
         private:
             struct Row { pu::ui::elm::TextBlock::Ref name, kind, state; };
 
             std::vector<inst::ftp::BundleItem> items;
             std::int64_t freeSpace[2] = {-1, -1}; // microSD card, system memory.
             std::size_t firstRow = 0;
+            bool reinstall = false;
             bool canceled = false;
             bool confirmed = false;
             int pressed = -1; // Menu row, handled outside the menu's own callback.
@@ -31,6 +33,7 @@ namespace inst::ui {
             std::vector<Row> rows;
 
             bool loop();
+            inst::ftp::BundleOptions options() const;
             void activate(int index);
             void draw(int selectedIndex);
             void drawRows();

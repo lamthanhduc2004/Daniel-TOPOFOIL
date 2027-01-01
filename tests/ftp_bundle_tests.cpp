@@ -48,7 +48,9 @@ int main()
 
     const InstalledVersions installed = {{0x0100000000010000, 0}, {0x0100000000010800, 196608}, {0x0100000000011001, 0}};
     const auto items = FindBundle({game}, all, installed);
-    Check(Names(items) == "g1 e1 d2 ", "installed update is skipped, newer DLC is not");
+    Check(Names(items) == "e1 d2 ", "what is installed is skipped, newer DLC is not");
+    Check(Names(items, {true, true, true}) == "g1 z3 e1 d2 ", "reinstall includes everything");
+    Check(Names(items, {false, false, true}) == "g1 ", "reinstall keeps the other choices");
     Check(items.size() == 4 && items[0].installed && items[1].installed && !items[2].installed, "installed files are still listed");
     if (!failures) std::cout << "ftp bundle tests passed\n";
     return failures ? 1 : 0;

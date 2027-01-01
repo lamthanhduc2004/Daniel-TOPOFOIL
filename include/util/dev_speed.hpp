@@ -17,5 +17,7 @@ namespace inst::dev
     Reply TestParallel(const std::string& arguments);
     Reply TestUdp(const std::string& arguments);
     Reply TestWrite(const std::string& arguments);
+    // Whether all content of an installed game is really there. Only reads.
+    Reply CheckContent(const std::string& arguments);
 }
 #endif

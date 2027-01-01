@@ -14,13 +14,14 @@ namespace inst::ftp {
     struct BundleItem {
         LibraryFile file;
         PackageId id;
-        bool selected = false;  // Chosen by the user, always installed.
+        bool selected = false;  // Chosen by the user.
         bool installed = false; // This version or a newer one is on the console.
     };
 
     struct BundleOptions {
         bool update = true;
         bool dlc = true;
+        bool reinstall = false; // Also what is installed already.
     };
 
     std::uint32_t PackageVersion(const PackageId& id);

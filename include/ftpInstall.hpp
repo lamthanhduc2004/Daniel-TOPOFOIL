@@ -13,5 +13,5 @@ namespace ftpInstStuff {
     // holds the paths of the files that were installed. availableFiles can be
     // added to the queue while the batch is running.
     std::vector<std::string> installFromFtp(const inst::ftp::Profile& profile, const std::vector<inst::ftp::LibraryFile>& files,
-        const std::vector<inst::ftp::LibraryFile>& availableFiles, int whereToInstall);
+        const std::vector<inst::ftp::LibraryFile>& availableFiles, int whereToInstall, bool reinstall);
 }

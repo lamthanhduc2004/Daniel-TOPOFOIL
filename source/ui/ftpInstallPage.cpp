@@ -16,7 +16,7 @@ namespace inst::ui {
     extern MainApplication *mainApp;
 
     namespace {
-        enum MenuRow { RowLocation, RowUpdate, RowDlc, RowInstall };
+        enum MenuRow { RowLocation, RowUpdate, RowDlc, RowReinstall, RowInstall };
         constexpr std::size_t kRows = 8;
         constexpr int kMenuX = 850;
         const char* const kYes = "Yes";
@@ -59,6 +59,8 @@ namespace inst::ui {
                 std::vector<NsApplicationContentMetaStatus> list(total);
                 if (R_FAILED(nsListApplicationContentMetaStatus(base, 0, list.data(), total, &found))) continue;
                 for (s32 k = 0; k < found; k++) {
+                    // Archived titles are listed without a storage.
+                    if (list[k].storageID != NcmStorageId_SdCard && list[k].storageID != NcmStorageId_BuiltInUser) continue;
                     const u8 type = list[k].meta_type;
                     if (type != NcmContentMetaType_Application && type != NcmContentMetaType_Patch && type != NcmContentMetaType_AddOnContent) continue;
                     auto& version = versions[list[k].application_id];
@@ -98,7 +100,7 @@ namespace inst::ui {
             const int y = 318 + static_cast<int>(i) * 38;
             this->rows.push_back({text(20, y, 20), text(560, y, 20), text(650, y, 20)});
         }
-        this->menu = inst::theme::Menu::New(kMenuX, 96, 1280 - kMenuX, COLOR("#FFFFFF00"), 72, 4, 24);
+        this->menu = inst::theme::Menu::New(kMenuX, 96, 1280 - kMenuX, COLOR("#FFFFFF00"), 72, 5, 24);
         this->menu->SetOnFocusColor(inst::theme::Color("highlight", inst::config::oledMode ? COLOR("#FFFFFF33") : COLOR("#00000033")));
         this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#FFFFFF66")));
         this->Add(this->menu);
@@ -123,12 +125,17 @@ namespace inst::ui {
         this->draw(RowInstall);
     }
 
+    inst::ftp::BundleOptions ftpInstallPage::options() const
+    {
+        return {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc, this->reinstall};
+    }
+
     std::uint64_t ftpInstallPage::includedSize(std::size_t& count) const
     {
         std::uint64_t size = 0;
         count = 0;
         for (const auto& item : this->items) {
-            if (!inst::ftp::IsIncluded(item, {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc})) continue;
+            if (!inst::ftp::IsIncluded(item, this->options())) continue;
             count++;
             size += item.file.size;
         }
@@ -138,7 +145,7 @@ namespace inst::ui {
     std::size_t ftpInstallPage::optional(inst::ftp::PackageKind kind, bool onlyMissing) const
     {
         return std::count_if(this->items.begin(), this->items.end(), [&](const auto& item) {
-            return !item.selected && item.id.kind == kind && !(onlyMissing && item.installed);
+            return !item.selected && item.id.kind == kind && !(onlyMissing && item.installed && !this->reinstall);
         });
     }
 
@@ -157,10 +164,11 @@ namespace inst::ui {
             std::string("Install to: ") + (inst::config::ftpInstallToNand ? "System memory" : "microSD card"),
             choice("Latest update", inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate),
             choice("All DLC", inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc),
-            count == 1 ? "Install" : "Install " + std::to_string(count) + " files",
+            std::string("Reinstall: ") + (std::none_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; }) ? "nothing installed" : this->reinstall ? kYes : kNo),
+            count == 0 ? "Nothing to install" : count == 1 ? "Install" : "Install " + std::to_string(count) + " files",
         };
         this->menu->ClearItems();
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i <= RowInstall; i++) {
             auto row = pu::ui::elm::MenuItem::New(labels[i]);
             row->SetColor(COLOR("#FFFFFFFF"));
             row->AddOnClick([this, i] { this->pressed = i; });
@@ -176,7 +184,7 @@ namespace inst::ui {
 
     void ftpInstallPage::drawRows()
     {
-        const inst::ftp::BundleOptions options = {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc};
+        const auto options = this->options();
         for (std::size_t i = 0; i < kRows; i++) {
             const std::size_t index = this->firstRow + i;
             const bool used = index < this->items.size();
@@ -198,7 +206,7 @@ namespace inst::ui {
             }
             row.name->SetText(inst::ftp::FitColumns(name, 44));
             row.kind->SetText(KindName(item));
-            row.state->SetText(item.installed ? "Installed" : !included ? "Skipped" : item.file.hasSize ? inst::ftp::FormatSize(item.file.size) : "Unknown size");
+            row.state->SetText(item.installed && !included ? "Installed" : !included ? "Skipped" : item.file.hasSize ? inst::ftp::FormatSize(item.file.size) : "Unknown size");
         }
         const bool more = this->items.size() > kRows;
         this->pages->SetVisible(more);
@@ -212,9 +220,11 @@ namespace inst::ui {
         if (index == RowLocation) inst::config::ftpInstallToNand = !inst::config::ftpInstallToNand;
         else if (index == RowUpdate && this->optional(inst::ftp::PackageKind::Update, true)) inst::config::ftpIncludeUpdate = !inst::config::ftpIncludeUpdate;
         else if (index == RowDlc && this->optional(inst::ftp::PackageKind::Dlc, true)) inst::config::ftpIncludeDlc = !inst::config::ftpIncludeDlc;
+        else if (index == RowReinstall && std::any_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; })) this->reinstall = !this->reinstall;
         else if (index == RowInstall) {
             std::size_t count = 0;
             const auto size = this->includedSize(count);
+            if (count == 0) return;
             const auto space = this->freeSpace[inst::config::ftpInstallToNand ? 1 : 0];
             this->confirmed = space < 0 || size <= static_cast<std::uint64_t>(space) ||
                 mainApp->CreateShowDialog("Not enough free space", "The files need " + inst::ftp::FormatSize(size) + " or more,\nbut only " +
@@ -251,7 +261,7 @@ namespace inst::ui {
         return this->confirmed;
     }
 
-    std::vector<inst::ftp::LibraryFile> ftpInstallPage::Ask(std::vector<inst::ftp::BundleItem> items)
+    std::vector<inst::ftp::LibraryFile> ftpInstallPage::Ask(std::vector<inst::ftp::BundleItem> items, bool& reinstall)
     {
         std::vector<inst::ftp::LibraryFile> files;
         if (items.empty()) return files;
@@ -262,8 +272,9 @@ namespace inst::ui {
         mainApp->LoadLayout(before);
         inst::config::setConfig();
         if (!confirmed) return files;
+        reinstall = page->reinstall;
         for (const auto& item : page->items)
-            if (inst::ftp::IsIncluded(item, {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc})) files.push_back(item.file);
+            if (inst::ftp::IsIncluded(item, page->options())) files.push_back(item.file);
         return files;
     }
 }

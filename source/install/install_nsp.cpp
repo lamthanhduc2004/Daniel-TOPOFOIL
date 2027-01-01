@@ -89,9 +89,10 @@ namespace tin::install::nsp
         std::shared_ptr<nx::ncm::ContentStorage> contentStorage(new nx::ncm::ContentStorage(m_destStorageId));
 
         if (inst::ui::instPage::isInstallCancelRequested()) THROW_FORMAT("Installation canceled.");
-        if (contentStorage->Has(ncaId)) return;
+        bool keepInstalled = contentStorage->Has(ncaId); // Until the new copy is complete.
+        if (keepInstalled && !m_replaceExisting) return;
         // Track before streaming so unwind also cleans up early CNMT installs.
-        TrackSessionInstalledNca(ncaId);
+        if (!keepInstalled) TrackSessionInstalledNca(ncaId);
 
         // Attempt to delete any leftover placeholders
         try {
@@ -139,6 +140,10 @@ namespace tin::install::nsp
             if (inst::ui::instPage::isInstallCancelRequested()) THROW_FORMAT("Installation canceled.");
             LOG_DEBUG("Registering placeholder...\n");
 
+            if (keepInstalled) {
+                contentStorage->Delete(ncaId);
+                keepInstalled = false;
+            }
             try
             {
                 contentStorage->Register(*(NcmPlaceHolderId*)&ncaId, ncaId);
@@ -158,7 +163,7 @@ namespace tin::install::nsp
         {
             try { contentStorage->DeletePlaceholder(*(NcmPlaceHolderId*)&ncaId); } catch (...) {}
             try {
-                if (contentStorage->Has(ncaId))
+                if (!keepInstalled && contentStorage->Has(ncaId))
                     contentStorage->Delete(ncaId);
             } catch (...) {}
             throw;

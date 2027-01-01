@@ -45,6 +45,7 @@ namespace tin::install
             const NcmStorageId m_destStorageId;
             bool m_ignoreReqFirmVersion = false;
             bool m_declinedValidation = false;
+            bool m_replaceExisting = false;
 
             std::vector<nx::ncm::ContentMeta> m_contentMeta;
             std::vector<NcmContentId> m_sessionInstalledNcas;
@@ -72,6 +73,9 @@ namespace tin::install
 
         public:
             virtual ~Install();
+            // Downloads content again that is already installed. The installed copy
+            // stays in place until the new one is complete.
+            void ReplaceExisting(bool replace) { m_replaceExisting = replace; }
 
             virtual void Prepare();
             virtual void Begin();

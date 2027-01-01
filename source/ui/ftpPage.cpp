@@ -550,6 +550,10 @@ namespace inst::ui {
             const inst::ftp::BundleOptions options = {inst::config::ftpIncludeUpdate, inst::config::ftpIncludeDlc};
             for (const auto& item : inst::ftp::FindBundle(files, this->knownFiles(), InstalledPackages(files)))
                 if (inst::ftp::IsIncluded(item, options) && instPage::canEnqueueTitle(item.file.path)) paths.push_back(item.file.path);
+            if (paths.empty()) {
+                ShowMessage("Add to queue", "These files are already installed or in the queue.");
+                return;
+            }
             instPage::enqueueTitles(paths);
             instPage::showQueue();
             return;
@@ -559,7 +563,8 @@ namespace inst::ui {
             return;
         }
         const auto available = this->knownFiles();
-        files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)));
+        bool reinstall = false;
+        files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)), reinstall);
         if (files.empty()) return;
 
         // Leave the network to the installation.
@@ -568,7 +573,7 @@ namespace inst::ui {
         if (resumeScan) this->stopScan();
 
         // What was not installed stays selected, so that it can be tried again.
-        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available, inst::config::ftpInstallToNand ? 1 : 0);
+        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available, inst::config::ftpInstallToNand ? 1 : 0, reinstall);
         this->selectedFiles.erase(std::remove_if(this->selectedFiles.begin(), this->selectedFiles.end(), [&](const auto& file) {
             return std::find(installed.begin(), installed.end(), file.path) != installed.end();
         }), this->selectedFiles.end());

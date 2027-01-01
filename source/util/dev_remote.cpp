@@ -179,6 +179,7 @@ namespace inst::dev
             }
             if (name == "UDP") return TestUdp(arguments);
             if (name == "WRITE") return TestWrite(arguments);
+            if (name == "CONTENT") return CheckContent(arguments);
             if (name == "NETWORK") return SetNetwork(arguments);
             if (name == "PRESS") return Press(arguments);
             if (name == "SHOT") return Screenshot();

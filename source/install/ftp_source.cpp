@@ -54,6 +54,14 @@ namespace tin::install
             public:
                 Progress(tin::data::BufferedPlaceholderWriter& writer, const std::string& name) : m_writer(writer), m_name(name) {}
 
+                // Called by the writing thread after each segment.
+                void Wrote(double bytes, double seconds)
+                {
+                    if (seconds <= 0.0) return;
+                    const double before = m_writeSpeed;
+                    m_writeSpeed = before <= 0.0 ? bytes / seconds : before * 0.7 + bytes / seconds * 0.3;
+                }
+
                 void Downloading()
                 {
                     const auto now = Clock::now();
@@ -77,7 +85,7 @@ namespace tin::install
                     const std::string speed = Megabytes(m_speed) + " MB/s";
                     inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + m_name + "inst.info_page.at"_lang + speed);
                     inst::ui::instPage::setInstBarPerc(done / total * 100.0);
-                    inst::ui::instPage::setProgressDetailText("Downloaded " + Megabytes(done) + " / " + Megabytes(total) + " MB • " + speed + " • ETA " + eta);
+                    inst::ui::instPage::setProgressDetailText("Downloaded " + Megabytes(done) + " / " + Megabytes(total) + " MB • Down " + speed + WriteSpeed() + " • ETA " + eta);
                 }
 
                 void Installing()
@@ -89,14 +97,17 @@ namespace tin::install
                     const double total = static_cast<double>(m_writer.GetTotalDataSize());
                     inst::ui::instPage::setInstInfoText("inst.info_page.top_info0"_lang + m_name + "...");
                     inst::ui::instPage::setInstBarPerc(done / total * 100.0);
-                    inst::ui::instPage::setProgressDetailText("Installing " + Megabytes(done) + " / " + Megabytes(total) + " MB");
+                    inst::ui::instPage::setProgressDetailText("Installing " + Megabytes(done) + " / " + Megabytes(total) + " MB" + WriteSpeed());
                 }
             private:
+                std::string WriteSpeed() const { return m_writeSpeed > 0.0 ? " • Write " + Megabytes(m_writeSpeed) + " MB/s" : ""; }
+
                 tin::data::BufferedPlaceholderWriter& m_writer;
                 std::string m_name;
                 Clock::time_point m_last = Clock::now();
                 double m_lastDone = 0.0;
                 double m_speed = 0.0;
+                std::atomic<double> m_writeSpeed{0.0};
         };
     }
 
@@ -123,8 +134,14 @@ namespace tin::install
         std::thread writeThread([&] {
             try {
                 while (!stop && !writer.IsPlaceholderComplete()) {
-                    if (writer.CanWriteSegmentToPlaceholder()) writer.WriteSegmentToPlaceholder();
-                    else pause();
+                    if (!writer.CanWriteSegmentToPlaceholder()) {
+                        pause();
+                        continue;
+                    }
+                    const auto start = Clock::now();
+                    const auto before = writer.GetSizeWrittenToPlaceholder();
+                    writer.WriteSegmentToPlaceholder();
+                    progress.Wrote(static_cast<double>(writer.GetSizeWrittenToPlaceholder() - before), std::chrono::duration<double>(Clock::now() - start).count());
                 }
             } catch (...) {
                 writeError = std::current_exception();

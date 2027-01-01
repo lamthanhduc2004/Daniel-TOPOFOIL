@@ -70,7 +70,7 @@ namespace inst::ftp {
 
     bool IsIncluded(const BundleItem& item, const BundleOptions& options)
     {
-        if (item.selected) return true;
-        return !item.installed && (item.id.kind == PackageKind::Update ? options.update : options.dlc);
+        if (item.installed && !options.reinstall) return false;
+        return item.selected || (item.id.kind == PackageKind::Update ? options.update : options.dlc);
     }
 }

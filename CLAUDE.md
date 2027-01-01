@@ -79,7 +79,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **NAS Synology không đi vào thư mục có `[ ]` trong tên khi `LIST -R`**, mà gửi khối mang tên thư mục cha. Bỏ qua khối đó và đọc lẻ các thư mục ấy.
 - **Sau khi đăng nhập chỉ chờ kết nối dữ liệu 5 giây.** Trên mạng thật, sau vài kết nối liên tiếp thì bị chặn vài giây, có thể do router.
 - **Danh sách chưa quét xong vẫn được lưu** mỗi phút và hiện ngay lần sau.
-- **Giữ bộ đệm mạng mặc định.** Bộ đệm lớn không làm FTP nhanh hơn; 7,5 MB/s là giới hạn của Wi-Fi đã đo, Tinfoil cũng vậy.
+- **Giữ bộ đệm mạng mặc định.** Bộ đệm lớn không làm FTP nhanh hơn. Tốc độ tuỳ Wi-Fi: đã đo từ 7,5 (Tinfoil cũng vậy) đến 13,6 MB/s.
+- **"Reinstall" tải lại thật, nhưng chỉ thay từng file khi bản mới đã tải xong**, nên huỷ giữa chừng không làm hỏng game. Lựa chọn này không được nhớ.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
@@ -89,7 +90,7 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
-Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm.
+Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại.
 
 Chưa được xác nhận trên Switch: cài game có DLC, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
 
@@ -97,7 +98,7 @@ Chưa rõ nguyên nhân: một lần Switch báo lỗi 2011-0102, chương trìn
 
 Kế hoạch, làm giống Tinfoil:
 
-1. Còn lại của đợt 1: "Reinstall" (mặc định tắt, game gốc đã cài thì bỏ qua), hiện riêng tốc độ tải và tốc độ ghi.
+1. Đợt 1 (màn hình cài, Reinstall, tốc độ tải và ghi) đã xong.
 2. Trang hàng chờ: xem, xoá, đổi thứ tự, bỏ qua file lỗi và thử lại, nhớ hàng chờ sau khi đóng app.
 3. New Games, New Updates, New DLC: so máy với NAS.
 4. Tuỳ chọn cho update và DLC nằm trong file XCI.

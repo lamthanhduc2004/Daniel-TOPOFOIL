@@ -64,7 +64,7 @@ namespace ftpInstStuff {
 
         // The first selectedCount entries are installed; the others can be added.
         void InstallQueue(const inst::ftp::Profile& profile, const std::vector<inst::ui::QueueEntry>& entries, size_t selectedCount,
-            NcmStorageId storage, std::vector<std::string>& completed)
+            NcmStorageId storage, bool reinstall, std::vector<std::string>& completed)
         {
             inst::util::initInstallServices();
             inst::ui::instPage::loadInstallScreen();
@@ -93,6 +93,8 @@ namespace ftpInstStuff {
                     inst::ui::instPage::setInstInfoText("inst.info_page.preparing"_lang);
                     inst::ui::instPage::setInstBarPerc(0);
                     const auto task = CreateTask(profile, path, storage);
+                    // Files added later were not part of that choice.
+                    task->ReplaceExisting(reinstall && *next < selectedCount);
                     inst::diag::NoteInstallStarted(currentName);
                     task->Prepare();
                     task->Begin();
@@ -144,7 +146,7 @@ namespace ftpInstStuff {
     }
 
     std::vector<std::string> installFromFtp(const inst::ftp::Profile& profile, const std::vector<inst::ftp::LibraryFile>& files,
-        const std::vector<inst::ftp::LibraryFile>& availableFiles, int whereToInstall)
+        const std::vector<inst::ftp::LibraryFile>& availableFiles, int whereToInstall, bool reinstall)
     {
         std::vector<std::string> completed;
         if (files.empty()) return completed;
@@ -162,7 +164,7 @@ namespace ftpInstStuff {
             }
         }
         // Blocks until the work is done, so the references stay valid.
-        inst::ui::mainApp->RunInstallWork([&] { InstallQueue(profile, entries, files.size(), storage, completed); });
+        inst::ui::mainApp->RunInstallWork([&] { InstallQueue(profile, entries, files.size(), storage, reinstall, completed); });
         return completed;
     }
 }
