@@ -392,7 +392,7 @@ namespace inst::ui {
         auto page = mainApp->instpage;
         auto layout = mainApp->GetCurrentLayout();
         if (layout && layout != page) lastLayoutBeforeInstall = layout;
-        page->queueEntries.clear(); page->queueEntryIds.clear(); page->queueNames.clear(); page->queueBrowser = {}; page->queueBrowserOpen = false;
+        page->queueEntries.clear(); page->queueEntryIds.clear(); page->queueNames.clear(); page->queueChanged = {}; page->queueBrowser = {}; page->queueBrowserOpen = false;
         for (auto& element : page->queueElements) element->SetVisible(false);
         page->pageInfoText->SetText(""); page->installInfoText->SetText("");
         page->installInfoText->SetX(15); page->installInfoText->SetY(568); page->installInfoText->SetFontSize(22);
@@ -442,7 +442,7 @@ namespace inst::ui {
         auto page = mainApp->instpage;
         if (!page->installActive || isInstallCancelRequested() || key.empty()) return false;
         const auto found = page->queueEntryIds.find(key);
-        return found != page->queueEntryIds.end() && page->queue.state(found->second) == inst::InstallQueue::State::Available;
+        return found != page->queueEntryIds.end() && (page->queue.state(found->second) == inst::InstallQueue::State::Available || page->queue.state(found->second) == inst::InstallQueue::State::Failed);
     }
 
     bool instPage::enqueueTitle(const std::string& key) {
@@ -458,7 +458,7 @@ namespace inst::ui {
             const auto found = page->queueEntryIds.find(key);
             if (found != page->queueEntryIds.end() && page->queue.add(found->second)) ++added;
         }
-        if (added) page->refreshQueue();
+        if (added) { page->refreshQueue(); if (page->queueChanged) page->queueChanged(); }
         return added;
     }
 
@@ -488,14 +488,43 @@ namespace inst::ui {
 
     void instPage::finishQueuedItem() {
         if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { finishQueuedItem(); }); return; }
-        mainApp->instpage->queue.finish(); mainApp->instpage->activeQueueName.clear(); mainApp->instpage->refreshQueue();
+        auto page = mainApp->instpage;
+        page->queue.finish(); page->activeQueueName.clear(); page->refreshQueue();
+        if (page->queueChanged) page->queueChanged();
+    }
+
+    void instPage::failQueuedItem() {
+        if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { failQueuedItem(); }); return; }
+        auto page = mainApp->instpage;
+        page->queue.fail(); page->activeQueueName.clear(); page->refreshQueue();
+        if (page->queueChanged) page->queueChanged();
+    }
+
+    std::vector<size_t> instPage::failedQueueItems() { return mainApp->instpage->queue.failures(); }
+    std::vector<size_t> instPage::unfinishedQueueItems() { return mainApp->instpage->queue.unfinished(); }
+
+    void instPage::forgetFailedQueueItems() {
+        if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { forgetFailedQueueItems(); }); return; }
+        auto page = mainApp->instpage;
+        page->queue.forgetFailures(); page->refreshQueue();
+        if (page->queueChanged) page->queueChanged();
+    }
+
+    void instPage::setQueueChanged(std::function<void()> changed) {
+        if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([=] { setQueueChanged(changed); }); return; }
+        mainApp->instpage->queueChanged = std::move(changed);
+    }
+
+    void instPage::wakeScreen() {
+        if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { wakeScreen(); }); return; }
+        mainApp->instpage->screenBlank->SetVisible(false); NotifyInstallTouchActivity();
     }
 
     void instPage::finishInstall() {
         if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { finishInstall(); }); return; }
         auto page = mainApp->instpage;
         if (page->queueBrowserOpen) showQueue();
-        page->queueBrowser = {}; page->installActive = false; page->screenBlank->SetVisible(false); StopInstallDimSession();
+        page->queueBrowser = {}; page->queueChanged = {}; page->installActive = false; page->screenBlank->SetVisible(false); StopInstallDimSession();
         page->hintText->SetText(" Back"); page->hintText->SetX(1280 - 10 - page->hintText->GetTextWidth());
         page->bottomHintSegments = BuildBottomHintSegments(" Back", page->hintText->GetX(), 20);
     }
@@ -508,7 +537,8 @@ namespace inst::ui {
             const size_t first = queueSelection / kQueueVisibleRows * kQueueVisibleRows;
             FitQueueText(activeQueueTitle, activeQueueName.empty() ? "Waiting for the next title" : activeQueueName, 432);
             activeQueueLabel->SetText(activeQueueName.empty() && queueBrowserOpen ? "WAITING FOR TITLES" : "NOW INSTALLING");
-            queueSummary->SetText(std::to_string(count) + " waiting   •   " + std::to_string(queue.completedCount()) + " completed");
+            queueSummary->SetText(std::to_string(count) + " waiting   •   " + std::to_string(queue.completedCount()) + " completed" +
+                (queue.failures().empty() ? "" : "   •   " + std::to_string(queue.failures().size()) + " failed"));
             queuePageText->SetText(count ? std::to_string(first + 1) + "–" + std::to_string(std::min(count, first + kQueueVisibleRows)) + " of " + std::to_string(count) : "Queue clear");
             queuePageText->SetX(1232 - queuePageText->GetTextWidth()); queueEmptyText->SetVisible(count == 0);
             queueEmptyText->SetText(queueBrowser ? "No titles waiting\nAdd more from the shop." : "No titles waiting\nThe current install continues.");
@@ -526,7 +556,7 @@ namespace inst::ui {
                 queueRowActions[row]->SetText(selected ? " Remove" : "");
                 loadQueueIcon(row, pending[position]);
             }
-            hintText->SetText(queueBrowser ? " Remove     Add titles     Screen off     Cancel" : " Remove     Screen off     Cancel");
+            hintText->SetText(queueBrowser ? " Remove     / Move     Add titles     Screen off     Cancel" : " Remove     / Move     Screen off     Cancel");
         }
         hintText->SetX(1280 - 10 - hintText->GetTextWidth()); bottomHintSegments = BuildBottomHintSegments(hintText->GetText(), hintText->GetX(), 20);
     }
@@ -615,15 +645,22 @@ namespace inst::ui {
             if (g_installDimLblReady && R_SUCCEEDED(lblSwitchBacklightOff(0))) g_installScreenOff = true;
             return;
         }
-        if (installActive && !isInstallCancelRequested() && !queueNames.empty() && (Down & (directions | HidNpadButton_A | HidNpadButton_Y))) {
+        if (installActive && !isInstallCancelRequested() && !queueNames.empty() && (Down & (directions | HidNpadButton_A | HidNpadButton_Y | HidNpadButton_L | HidNpadButton_R))) {
             if ((Down & HidNpadButton_Y) && queueBrowser) { queueBrowserOpen = true; queueBrowser(); return; }
             const auto pending = queue.snapshot(); const auto count = pending.size();
             if ((Down & HidNpadButton_Down) && queueSelection + 1 < count) ++queueSelection;
             if ((Down & HidNpadButton_Up) && queueSelection) --queueSelection;
             if ((Down & HidNpadButton_Right) && count) queueSelection = std::min(queueSelection + kQueueVisibleRows, count - 1);
             if (Down & HidNpadButton_Left) queueSelection = queueSelection >= kQueueVisibleRows ? queueSelection - kQueueVisibleRows : 0;
-            if ((Down & HidNpadButton_A) && queueSelection < count) queue.remove(pending[queueSelection]);
+            bool changed = false;
+            if ((Down & HidNpadButton_A) && queueSelection < count) changed = queue.remove(pending[queueSelection]);
+            else if ((Down & (HidNpadButton_L | HidNpadButton_R)) && queueSelection < count) {
+                const int offset = (Down & HidNpadButton_L) ? -1 : 1;
+                changed = queue.move(pending[queueSelection], offset);
+                if (changed) queueSelection += offset;
+            }
             refreshQueue();
+            if (changed && queueChanged) queueChanged();
         }
         if (Down & HidNpadButton_B) {
             if (installActive) {

@@ -14,6 +14,7 @@
 #   mode [wlan] [boost]  favour Wi-Fi over Bluetooth, raise the CPU clock
 #   udp MB_PER_SECOND    what the Wi-Fi can carry without TCP, for 3 seconds
 #   write MB sd|nand     storage speed
+#   queue [missing]      files waiting; "missing" adds one that does not exist
 #   content TITLE_ID     whether the files of an installed game are all there
 #   network [KB KB N]    receive buffer, its maximum, efficiency; applies after load
 # Several commands can be joined with "then": press A then shot a.png
@@ -175,7 +176,7 @@ sub run {
         print +(request('LOG'))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

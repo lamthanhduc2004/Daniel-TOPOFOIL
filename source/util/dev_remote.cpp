@@ -1,5 +1,6 @@
 #ifdef DEV_REMOTE
 #include "util/dev_remote.hpp"
+#include "util/ftp_queue.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -180,6 +181,19 @@ namespace inst::dev
             if (name == "UDP") return TestUdp(arguments);
             if (name == "WRITE") return TestWrite(arguments);
             if (name == "CONTENT") return CheckContent(arguments);
+            if (name == "QUEUE") {
+                // "missing" puts a file that does not exist at the front, to see how a failure is handled.
+                inst::ftp::SavedQueue queue;
+                if (!inst::ftp::LoadQueue(queue)) return {true, "empty", {}};
+                if (arguments == "missing") {
+                    if (inst::ui::mainApp->IsInstallWorkActive()) return {false, "An installation is running", {}};
+                    queue.files.insert(queue.files.begin(), {{"/cyberfoil-test-missing.nsp", true, 1000, ""}, false, false});
+                    if (!inst::ftp::SaveQueue(queue)) return {false, "Could not save the queue", {}};
+                }
+                std::string text = std::to_string(queue.files.size()) + " waiting";
+                for (const auto& item : queue.files) text += "; " + item.file.path.substr(item.file.path.rfind('/') + 1) + (item.reinstall ? " (reinstall)" : "");
+                return {true, text, {}};
+            }
             if (name == "NETWORK") return SetNetwork(arguments);
             if (name == "PRESS") return Press(arguments);
             if (name == "SHOT") return Screenshot();

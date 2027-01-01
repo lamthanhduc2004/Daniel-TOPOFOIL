@@ -61,5 +61,37 @@ int main() {
     queue.reset(2, {1});
     assert(queue.completedCount() == 0);
     assert(queue.next() == 1);
+
+    // Reordering stops at the ends and never touches the active title.
+    queue.reset(5, {0, 1, 2, 3});
+    assert(queue.next() == 0);
+    assert(!queue.move(0, 1));
+    assert(!queue.move(1, -1));
+    assert(queue.move(3, -1));
+    assert((queue.snapshot() == std::vector<size_t>{1, 3, 2}));
+    assert(queue.move(1, 99));
+    assert(!queue.move(1, 1));
+    assert((queue.snapshot() == std::vector<size_t>{3, 2, 1}));
+    assert((queue.unfinished() == std::vector<size_t>{0, 3, 2, 1}));
+
+    // A failed title does not stop the others and can be tried again.
+    queue.fail();
+    assert(queue.state(0) == inst::InstallQueue::State::Failed);
+    assert(queue.completedCount() == 0);
+    assert(queue.next() == 3);
+    assert((queue.failures() == std::vector<size_t>{0}));
+    assert((queue.unfinished() == std::vector<size_t>{3, 2, 1, 0}));
+    assert(!queue.remove(0));
+    assert(queue.add(0));
+    assert(!queue.add(0));
+    assert(queue.failures().empty());
+    assert((queue.snapshot() == std::vector<size_t>{2, 1, 0}));
+    queue.finish();
+    assert((queue.unfinished() == std::vector<size_t>{2, 1, 0}));
+    assert(queue.next() == 2);
+    queue.fail();
+    queue.forgetFailures();
+    assert(queue.state(2) == inst::InstallQueue::State::Available);
+    assert((queue.unfinished() == std::vector<size_t>{1, 0}));
     std::cout << "Install queue tests passed\n";
 }

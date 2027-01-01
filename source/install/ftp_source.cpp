@@ -27,6 +27,7 @@ namespace tin::install
                 inst::ui::instPage::setProgressDetailText("Connection lost, reconnecting (" + std::to_string(retry) + "/3)...");
             };
             control.confirmRetry = [](const inst::ftp::Status&) {
+                inst::ui::instPage::wakeScreen();
                 return inst::ui::mainApp->CreateShowDialog("inst.net.retry.title"_lang, "inst.net.retry.desc"_lang,
                     {"inst.net.retry.yes"_lang, "inst.net.retry.no"_lang}, true) == 0;
             };

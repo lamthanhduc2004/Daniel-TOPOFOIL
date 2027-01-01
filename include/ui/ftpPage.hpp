@@ -10,6 +10,7 @@
 #include "ui/bottomHint.hpp"
 #include "util/ftp_client.hpp"
 #include "util/ftp_library.hpp"
+#include "util/ftp_queue.hpp"
 
 using namespace pu::ui::elm;
 namespace inst::ui {
@@ -107,6 +108,7 @@ namespace inst::ui {
             inst::ftp::Library unfinished; // The same for the next scan, also after a restart.
             std::shared_ptr<inst::ftp::ScanCache> cache = std::make_shared<inst::ftp::ScanCache>();
             std::map<std::string, pu::ui::elm::MenuItem::Ref> rowTemplates; // By icon.
+            bool queueOffered = false;   // The saved queue is offered once after starting the app.
             bool handlingInput = false;  // Dialogs keep drawing frames; the list must not change below them.
             std::string shownHeading;
             BottomHintTouchState bottomHintTouch;
@@ -137,6 +139,9 @@ namespace inst::ui {
             void toggleSelection(const inst::ftp::Entry& entry);
             void showOptions();
             void startInstall();
+            void runInstall(const std::vector<inst::ftp::QueuedFile>& files);
+            std::vector<inst::ftp::QueuedFile> savedQueue() const;
+            void offerQueue();
             std::vector<inst::ftp::LibraryFile> knownFiles() const;
             void startSearch();
             void showSearch(const std::string& query, const std::string& selectName = "");

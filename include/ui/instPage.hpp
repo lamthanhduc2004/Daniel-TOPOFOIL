@@ -72,6 +72,15 @@ namespace inst::ui {
             bool HasQueuePresentation() const { return !queueEntries.empty(); }
             static std::optional<size_t> nextQueuedItem();
             static void finishQueuedItem();
+            static void failQueuedItem();
+            static std::vector<size_t> failedQueueItems();
+            static void forgetFailedQueueItems();
+            // What still has to be installed, in order.
+            static std::vector<size_t> unfinishedQueueItems();
+            // Called on the UI thread after each change, until the next queue.
+            static void setQueueChanged(std::function<void()> changed);
+            // Makes a dialog visible while the screen is off or dimmed.
+            static void wakeScreen();
             static void finishInstall();
         private:
             inst::InstallQueue queue;
@@ -79,6 +88,7 @@ namespace inst::ui {
             std::vector<QueueEntry> queueEntries;
             std::unordered_map<std::string, size_t> queueEntryIds;
             std::function<void()> queueBrowser;
+            std::function<void()> queueChanged;
             bool queueBrowserOpen = false;
             std::vector<pu::ui::elm::Element::Ref> queueElements;
             TextBlock::Ref activeQueueTitle;

@@ -483,7 +483,7 @@ namespace inst::ui {
         if (isFile)
             text = WrapText(entry.name) + "\n\nSize: " + (entry.hasSize ? inst::ftp::FormatSize(entry.size) : "Unknown") + "\n" + text;
 
-        enum class Choice { SelectAll, Clear, Test, Names };
+        enum class Choice { Queue, SelectAll, Clear, Test, Names };
         std::vector<Choice> choices;
         std::vector<std::string> labels;
         const auto add = [&](Choice choice, const std::string& label) { choices.push_back(choice); labels.push_back(label); };
@@ -491,6 +491,8 @@ namespace inst::ui {
             const std::string path = inst::ftp::JoinPath(this->currentPath, item.name);
             return !item.isDirectory && !this->isSelected(path) && (!this->queueAddMode || instPage::canEnqueueTitle(path));
         };
+        const auto waiting = this->queueAddMode ? 0 : this->savedQueue().size();
+        if (waiting != 0) add(Choice::Queue, "Waiting files: " + std::to_string(waiting));
         if (std::any_of(this->entries.begin(), this->entries.end(), selectable))
             add(Choice::SelectAll, "Select all");
         if (!this->selectedFiles.empty()) add(Choice::Clear, "Clear selection");
@@ -500,6 +502,10 @@ namespace inst::ui {
         const int answer = mainApp->CreateShowDialog(isFile ? "FTP file" : "FTP folder", text, labels, true);
         if (answer < 0 || answer >= static_cast<int>(choices.size())) return;
 
+        if (choices[answer] == Choice::Queue) {
+            this->offerQueue();
+            return;
+        }
         if (choices[answer] == Choice::Test) {
             this->startOperation(Task::TestFile, this->profile, inst::ftp::JoinPath(this->currentPath, entry.name), "Testing " + entry.name + "...", entry.size);
             return;
@@ -537,10 +543,28 @@ namespace inst::ui {
         return known;
     }
 
+    std::vector<inst::ftp::QueuedFile> ftpPage::savedQueue() const {
+        inst::ftp::SavedQueue saved;
+        if (!inst::ftp::LoadQueue(saved) || !inst::ftp::QueueMatches(saved, this->profile)) return {};
+        return saved.files;
+    }
+
+    void ftpPage::offerQueue() {
+        const auto files = this->savedQueue();
+        if (files.empty()) return;
+        std::string text;
+        for (std::size_t i = 0; i < files.size() && i < 5; i++)
+            text += WrapText(ftpInstStuff::packageTitle(files[i].file.path)) + "\n";
+        if (files.size() > 5) text += "and " + std::to_string(files.size() - 5) + " more\n";
+        const int answer = mainApp->CreateShowDialog(files.size() == 1 ? "1 file is waiting to be installed" : std::to_string(files.size()) + " files are waiting to be installed",
+            text, {"Install", "Later", "Clear queue"}, false);
+        if (answer == 0) this->runInstall(files);
+        else if (answer == 2) inst::ftp::SaveQueue({});
+    }
+
     // Installs the selected files, or the focused one when none is selected.
     void ftpPage::startInstall() {
         const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
-        const std::string focused = found != nullptr ? found->name : "";
         std::vector<inst::ftp::LibraryFile> files = this->selectedFiles;
         if (files.empty() && found != nullptr && !found->isDirectory)
             files.push_back({inst::ftp::JoinPath(this->currentPath, found->name), found->hasSize, found->size, found->modified});
@@ -558,14 +582,23 @@ namespace inst::ui {
             instPage::showQueue();
             return;
         }
+        const auto available = this->knownFiles();
+        bool reinstall = false;
+        files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)), reinstall);
+        std::vector<inst::ftp::QueuedFile> queued;
+        for (auto& file : files) queued.push_back({std::move(file), inst::config::ftpInstallToNand, reinstall});
+        this->runInstall(queued);
+    }
+
+    void ftpPage::runInstall(const std::vector<inst::ftp::QueuedFile>& files) {
+        if (files.empty()) return;
         if (inst::util::getIPAddress() == "1.0.0.127") {
             ShowMessage("main.net.title"_lang, "main.net.desc"_lang);
             return;
         }
+        const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
+        const std::string focused = found != nullptr ? found->name : "";
         const auto available = this->knownFiles();
-        bool reinstall = false;
-        files = ftpInstallPage::Ask(inst::ftp::FindBundle(files, available, InstalledPackages(files)), reinstall);
-        if (files.empty()) return;
 
         // Leave the network to the installation.
         const bool resumeScan = this->scan && !this->scan->done;
@@ -573,7 +606,7 @@ namespace inst::ui {
         if (resumeScan) this->stopScan();
 
         // What was not installed stays selected, so that it can be tried again.
-        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available, inst::config::ftpInstallToNand ? 1 : 0, reinstall);
+        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available);
         this->selectedFiles.erase(std::remove_if(this->selectedFiles.begin(), this->selectedFiles.end(), [&](const auto& file) {
             return std::find(installed.begin(), installed.end(), file.path) != installed.end();
         }), this->selectedFiles.end());
@@ -1044,6 +1077,14 @@ namespace inst::ui {
             if ((Down & HidNpadButton_B) && !this->operation->cancel.exchange(true))
                 this->setHeading("Canceling...");
             return;
+        }
+
+        if (!this->queueOffered && !this->queueAddMode && this->view == View::Browser && this->browserLoaded) {
+            this->queueOffered = true;
+            if (!this->savedQueue().empty()) {
+                this->offerQueue();
+                return;
+            }
         }
 
         // Double tap opens a row, as in the other file browsers.

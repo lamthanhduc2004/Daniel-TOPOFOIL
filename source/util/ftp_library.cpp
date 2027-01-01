@@ -263,12 +263,12 @@ namespace inst::ftp {
 
     std::string UnfinishedLibraryPath() { return inst::config::appDir + "/ftp_library_unfinished.txt"; }
 
-    bool SaveLibrary(const Library& library, const std::string& file)
+    bool SaveText(const std::string& file, const std::string& text)
     {
         const std::string temporary = file + ".tmp";
         const std::string backup = file + ".bak";
         std::error_code ec;
-        if (!WriteFile(temporary, SerializeLibrary(library))) {
+        if (!WriteFile(temporary, text)) {
             std::filesystem::remove(temporary, ec);
             return false;
         }
@@ -291,12 +291,19 @@ namespace inst::ftp {
         return true;
     }
 
-    bool LoadLibrary(Library& library, const std::string& file)
+    bool LoadText(const std::string& file, const std::function<bool(const std::string& text)>& parse)
     {
         std::string text;
         for (const char* suffix : {"", ".tmp", ".bak"})
-            if (ReadFile(file + suffix, text) && ParseLibrary(text, library)) return true;
+            if (ReadFile(file + suffix, text) && parse(text)) return true;
         return false;
+    }
+
+    bool SaveLibrary(const Library& library, const std::string& file) { return SaveText(file, SerializeLibrary(library)); }
+
+    bool LoadLibrary(Library& library, const std::string& file)
+    {
+        return LoadText(file, [&](const std::string& text) { return ParseLibrary(text, library); });
     }
 
     Status RetryTransient(const std::vector<int>& waitsMs, const std::function<Status(int retry)>& attempt,

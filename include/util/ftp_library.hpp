@@ -110,9 +110,13 @@ namespace inst::ftp {
     // Rejects unknown versions and incomplete files.
     bool ParseLibrary(const std::string& text, Library& library);
 
+    // An interrupted save leaves at least one complete copy to load.
+    bool SaveText(const std::string& file, const std::string& text);
+    // Tries the copies until parse accepts one.
+    bool LoadText(const std::string& file, const std::function<bool(const std::string& text)>& parse);
+
     std::string LibraryPath();
     std::string UnfinishedLibraryPath(); // What an interrupted first scan has read.
-    // An interrupted save leaves at least one complete copy to load.
     bool SaveLibrary(const Library& library, const std::string& file = LibraryPath());
     bool LoadLibrary(Library& library, const std::string& file = LibraryPath());
 

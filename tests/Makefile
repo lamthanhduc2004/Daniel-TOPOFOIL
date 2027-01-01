@@ -23,6 +23,8 @@ test:
 	$(OUT)-dev-remote $(OUT)-dev-remote.txt
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include ui_dispatcher_tests.cpp -o $(OUT)-ui
 	$(OUT)-ui
+	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_queue_tests.cpp $(ROOT)/source/util/ftp_queue.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-queue
+	$(OUT)-ftp-queue
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include install_queue_tests.cpp -o $(OUT)-queue
 	$(OUT)-queue
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include lan_discovery_tests.cpp $(ROOT)/source/util/lan_discovery.cpp $(ROOT)/source/util/lan_discovery_scan.cpp -o $(OUT)
