@@ -125,12 +125,15 @@ namespace inst::util {
         #ifdef __DEBUG__
             nxlinkStdio();
         #endif
+        // Before any handle exists: curl would otherwise start itself a second time.
+        inst::curl::Start();
         awoo_usbCommsInitialize();
         nx::hdd::init();
     }
 
     void deinitApp () {
         nx::hdd::exit();
+        inst::curl::Stop();
         socketExit();
         awoo_usbCommsExit();
     }

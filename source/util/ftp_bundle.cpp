@@ -1,6 +1,8 @@
 #include "util/ftp_bundle.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <unordered_map>
 #include <unordered_set>
 
 namespace inst::ftp {
@@ -66,6 +68,38 @@ namespace inst::ftp {
             for (const auto& dlc : game.dlc) add(dlc.second);
         }
         return items;
+    }
+
+    MissingFiles FindMissing(const std::vector<LibraryFile>& available, const InstalledVersions& installed, std::int64_t now)
+    {
+        std::unordered_set<std::uint64_t> games; // On the console; its update alone also counts.
+        for (const auto& title : installed) {
+            const auto type = title.first & 0xFFF;
+            if (type == 0 || type == 0x800) games.insert(title.first & ~0xFFFULL);
+        }
+        std::unordered_map<std::uint64_t, Candidate> best;
+        for (const auto& file : available) {
+            PackageId id = IdentifyPackage(file.path);
+            if (id.kind == PackageKind::Unknown || IsInstalled(id, installed)) continue;
+            // A game that is installed is brought up to date by its update.
+            if ((id.kind == PackageKind::Game) == (games.count(id.baseTitleId) != 0)) continue;
+            Candidate& candidate = best[id.titleId];
+            if (IsBetter(file, id, candidate)) candidate = {&file, std::move(id)};
+        }
+        struct Dated { int day; const LibraryFile* file; };
+        std::vector<Dated> dated;
+        MissingFiles missing;
+        for (const auto& title : best) {
+            const auto& found = title.second;
+            if (found.id.kind == PackageKind::Game) dated.push_back({DayOf(found.file->modified, now).value_or(-1), found.file});
+            else (found.id.kind == PackageKind::Update ? missing.updates : missing.dlc).push_back(*found.file);
+        }
+        std::sort(dated.begin(), dated.end(), [](const Dated& a, const Dated& b) { return a.day != b.day ? a.day > b.day : a.file->path < b.file->path; });
+        for (const auto& game : dated) missing.games.push_back(*game.file);
+        const auto byPath = [](const LibraryFile& a, const LibraryFile& b) { return a.path < b.path; };
+        std::sort(missing.updates.begin(), missing.updates.end(), byPath);
+        std::sort(missing.dlc.begin(), missing.dlc.end(), byPath);
+        return missing;
     }
 
     bool IsIncluded(const BundleItem& item, const BundleOptions& options)

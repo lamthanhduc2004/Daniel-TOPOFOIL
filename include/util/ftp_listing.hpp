@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <set>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,8 @@ namespace inst::ftp {
         bool failed = false;
     };
 
+    // Days since 1970, or nothing when the date is missing or not understood.
+    std::optional<int> DayOf(const std::string& modified, std::int64_t now);
     // True when a folder date is at least two days old, whatever the time zone of
     // the server. Only then can the date show every later change, because files may
     // still be growing in a folder that was changed recently.

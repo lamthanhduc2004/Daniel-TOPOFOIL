@@ -96,8 +96,16 @@ namespace inst::ui {
     int MainApplication::CreateShowDialog(const std::string& title, const std::string& content,
         std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon) {
         return RunOnUiThread([=, this] {
-            return pu::ui::Application::CreateShowDialog(title, content, options, useLastOptionAsCancel, icon);
+            const int answer = pu::ui::Application::CreateShowDialog(title, content, options, useLastOptionAsCancel, icon);
+            RestartFrame();
+            return answer;
         });
+    }
+
+    void MainApplication::RestartFrame() {
+        if (!IsUiThread() || !this->lyt) return;
+        this->rend->InitializeRender(this->lyt->GetBackgroundColor());
+        if (this->lyt->HasBackgroundImage()) this->rend->RenderTexture(this->lyt->GetBackgroundImageTexture(), 0, 0);
     }
 
     void MainApplication::RunInstallWork(std::function<void()> work) {
@@ -126,6 +134,7 @@ namespace inst::ui {
         uiDispatcher.drain();
         installWorkActive = false;
         instPage::loadMainMenu();
+        RestartFrame();
         if (failure) {
             try { std::rethrow_exception(failure); }
             catch (const std::exception& e) { CreateShowDialog("Installation failed", e.what(), {"OK"}, true); }

@@ -52,6 +52,29 @@ int main()
     Check(Names(items, {true, true, true}) == "g1 z3 e1 d2 ", "reinstall includes everything");
     Check(Names(items, {false, false, true}) == "g1 ", "reinstall keeps the other choices");
     Check(items.size() == 4 && items[0].installed && items[1].installed && !items[2].installed, "installed files are still listed");
+
+    const auto names = [](const std::vector<LibraryFile>& files) {
+        std::string text;
+        for (const auto& file : files) text += file.path.substr(file.path.rfind('/') + 1, 2) + " ";
+        return text;
+    };
+    constexpr std::int64_t now = 1798761600; // 2027-01-01
+    auto missing = FindMissing(all, {}, now);
+    Check(names(missing.games) == "g1 h1 " && missing.updates.empty() && missing.dlc.empty(), "nothing installed: only games");
+    missing = FindMissing(all, {{0x0100000000010000, 0}}, now);
+    Check(names(missing.games) == "h1 " && names(missing.updates) == "z3 " && names(missing.dlc) == "d2 e1 ", "an installed game: its newest update and DLC");
+    missing = FindMissing(all, installed, now);
+    Check(missing.updates.empty() && names(missing.dlc) == "d2 e1 ", "the newest update is installed, a newer DLC exists");
+    missing = FindMissing(all, {{0x0100000000010000, 0}, {0x0100000000010800, 131072}}, now);
+    Check(names(missing.updates) == "z3 ", "an older update is installed");
+    missing = FindMissing(all, {{0x0100000000020800, 65536}}, now);
+    Check(names(missing.games) == "g1 " && missing.updates.empty(), "a game of which only the update is known is not new");
+    missing = FindMissing(all, {{0x0100000000011001, 0}}, now);
+    Check(names(missing.games) == "g1 h1 " && missing.dlc.empty(), "DLC without its game does not count as the game");
+    const auto dated = [](const std::string& path, const std::string& modified) { return LibraryFile{path, true, 1, modified}; };
+    missing = FindMissing({dated("/a1 [0100000000030000].nsp", "20250101000000"), dated("/a2 [0100000000040000].nsp", "L:Dec 30 23:59"),
+        dated("/a3 [0100000000050000].nsp", ""), dated("/a4 [0100000000060000].nsp", "L:2026-05-01 10:00")}, {}, now);
+    Check(names(missing.games) == "a2 a4 a1 a3 ", "games by date, newest first, unknown dates last");
     if (!failures) std::cout << "ftp bundle tests passed\n";
     return failures ? 1 : 0;
 }

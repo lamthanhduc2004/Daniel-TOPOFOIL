@@ -4,6 +4,15 @@
 #include <functional>
 
 namespace inst::curl {
+    // Use these instead of curl's own functions. On the Switch, curl opens sessions
+    // of the system's ssl service. The launcher keeps its process when another app
+    // is started, so sessions that are not closed add up until ssl crashes (2011-0102).
+    bool Start();
+    void Stop();
+#ifdef DEV_REMOTE
+    extern bool leakOnStop; // Leaves the sessions open once, to see that the test notices.
+#endif
+
     using DownloadProgressCallback = std::function<void(std::uint64_t downloaded, std::uint64_t total)>;
     const std::string& getDefaultUserAgent();
     const std::string& getDownloadUserAgent();

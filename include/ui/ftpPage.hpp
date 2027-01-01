@@ -8,6 +8,7 @@
 #include <vector>
 #include <pu/Plutonium>
 #include "ui/bottomHint.hpp"
+#include "util/ftp_bundle.hpp"
 #include "util/ftp_client.hpp"
 #include "util/ftp_library.hpp"
 #include "util/ftp_queue.hpp"
@@ -84,11 +85,13 @@ namespace inst::ui {
             std::vector<inst::ftp::Entry> entries;
             std::vector<inst::ftp::LibraryFile> selectedFiles; // Kept while changing folders.
             std::string searchQuery;     // Not empty: entries are search results.
+            enum class NewList { None, Games, Updates, Dlc };
+            NewList newList = NewList::None; // Otherwise entries are what the console lacks. Shares the rest with the search.
             std::string searchReturnPath;
             std::vector<inst::ftp::Entry> searchReturnEntries; // The live folder to return to.
             std::size_t searchTotal = 0;
             bool showTitles = true;      // Titles instead of file names.
-            struct Place { std::string path; std::string query; std::string returnPath; std::vector<inst::ftp::LibraryFile> selection; std::vector<inst::ftp::Entry> entries; };
+            struct Place { std::string path; std::string query; NewList list = NewList::None; std::string returnPath; std::vector<inst::ftp::LibraryFile> selection; std::vector<inst::ftp::Entry> entries; };
             bool queueAddMode = false;
             Place queueSavedPlace;
             Image::Ref coverImage;
@@ -146,6 +149,13 @@ namespace inst::ui {
             void startSearch();
             void showSearch(const std::string& query, const std::string& selectName = "");
             void leaveSearch();
+            bool inSearch() const { return !this->searchQuery.empty() || this->newList != NewList::None; }
+            void clearSearch() { this->searchQuery.clear(); this->newList = NewList::None; }
+            void enterSearch();
+            void askNewList();
+            void showNewList(NewList list, const std::string& selectName = "");
+            inst::ftp::MissingFiles findMissing();
+            void refreshSearch(const std::string& selectName = "");
             void setPanelVisible(bool visible);
             void updatePanel();
             void openParent();

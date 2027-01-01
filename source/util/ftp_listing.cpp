@@ -331,7 +331,7 @@ namespace inst::ftp {
         return true;
     }
 
-    bool IsSettledDate(const std::string& modified, std::int64_t now)
+    std::optional<int> DayOf(const std::string& modified, std::int64_t now)
     {
         using namespace std::chrono;
         const auto number = [&](std::size_t start, std::size_t length) {
@@ -346,7 +346,7 @@ namespace inst::ftp {
         year_month_day date{};
         if (modified.rfind("L:", 0) != 0) {
             // 20240131235959
-            if (number(0, 14 < modified.size() ? 14 : modified.size()) == -1 || modified.size() < 14) return false;
+            if (number(0, 14 < modified.size() ? 14 : modified.size()) == -1 || modified.size() < 14) return {};
             date = year{number(0, 4)} / month{static_cast<unsigned>(number(4, 2))} / day{static_cast<unsigned>(number(6, 2))};
         } else if (modified.size() > 12 && modified[6] == '-') {
             // L:2024-01-31 23:59
@@ -355,10 +355,10 @@ namespace inst::ftp {
             // L:Jan 31 2024 or, for recent dates, L:Jan 31 23:59
             const auto first = modified.find(' ');
             const auto second = modified.find(' ', first == std::string::npos ? first : first + 1);
-            if (second == std::string::npos) return false;
+            if (second == std::string::npos) return {};
             static const std::string months = "janfebmaraprmayjunjulaugsepoctnovdec";
             const auto month_ = months.find(Lower(modified.substr(2, first - 2)));
-            if (month_ == std::string::npos) return false;
+            if (month_ == std::string::npos) return {};
             const month_day monthDay = month{static_cast<unsigned>(month_ / 3 + 1)} / day{static_cast<unsigned>(number(first + 1, second - first - 1))};
             const std::string last = modified.substr(second + 1);
             if (IsYear(last)) {
@@ -368,7 +368,14 @@ namespace inst::ftp {
                 if (date.ok() && sys_days{date} > today + days{2}) date = (date.year() - years{1}) / monthDay;
             }
         }
-        return date.ok() && today - sys_days{date} > days{2};
+        if (!date.ok()) return {};
+        return static_cast<int>(sys_days{date}.time_since_epoch().count());
+    }
+
+    bool IsSettledDate(const std::string& modified, std::int64_t now)
+    {
+        const auto day = DayOf(modified, now);
+        return day && now / 86400 - *day > 2;
     }
 
     void SortEntries(std::vector<Entry>& entries)

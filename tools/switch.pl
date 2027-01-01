@@ -14,6 +14,9 @@
 #   mode [wlan] [boost]  favour Wi-Fi over Bluetooth, raise the CPU clock
 #   udp MB_PER_SECOND    what the Wi-Fi can carry without TCP, for 3 seconds
 #   write MB sd|nand     storage speed
+#   installed            titles on the console and what the server has for them
+#   leak                 does not close the ssl service this time; see "free handles" of ping
+#   pretend TITLE_ID     lists updates and DLC as if this game were installed
 #   queue [missing]      files waiting; "missing" adds one that does not exist
 #   content TITLE_ID     whether the files of an installed game are all there
 #   network [KB KB N]    receive buffer, its maximum, efficiency; applies after load
@@ -172,11 +175,11 @@ sub run {
         print $file $data;
         close $file;
         print "$path (", length $data, " bytes)\n";
-    } elsif ($name eq 'log') {
-        print +(request('LOG'))[1];
+    } elsif ($name eq 'log' || $name eq 'installed') {
+        print +(request(uc $name))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

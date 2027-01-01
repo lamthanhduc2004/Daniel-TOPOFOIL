@@ -194,14 +194,29 @@ static constexpr long kLowSpeedTimeSeconds = 45;
 static constexpr long kFileDownloadCurlBufferSize = 512L * 1024L;
 static constexpr std::size_t kFileDownloadIoBufferSize = 1024U * 1024U;
 
-static bool ensureCurlGlobalInit() {
-    static std::once_flag initFlag;
-    static bool initOk = false;
-    std::call_once(initFlag, []() {
-        initOk = (curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK);
-    });
-    return initOk;
+static std::mutex g_curlMutex;
+static bool g_curlStarted = false;
+
+bool inst::curl::Start() {
+    std::lock_guard<std::mutex> lock(g_curlMutex);
+    if (!g_curlStarted) g_curlStarted = curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK;
+    return g_curlStarted;
 }
+
+#ifdef DEV_REMOTE
+bool inst::curl::leakOnStop = false;
+#endif
+
+void inst::curl::Stop() {
+#ifdef DEV_REMOTE
+    if (leakOnStop) return;
+#endif
+    std::lock_guard<std::mutex> lock(g_curlMutex);
+    if (g_curlStarted) curl_global_cleanup();
+    g_curlStarted = false;
+}
+
+static bool ensureCurlGlobalInit() { return inst::curl::Start(); }
 
 static void removeFileIfExistsNoThrow(const char* path) {
     if (path == nullptr || path[0] == '\0') {

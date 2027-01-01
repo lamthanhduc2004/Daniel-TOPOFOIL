@@ -3,8 +3,11 @@
 // Lets the computer that sent the app with nxlink press buttons, take screenshots
 // of the app and load a newer build. Only test builds (make DEV_REMOTE=1) have it.
 #ifdef DEV_REMOTE
+#include <atomic>
+#include <cstdint>
 namespace inst::dev
 {
+    extern std::atomic<std::uint64_t> pretendInstalled; // A game to compare the server with, without installing it.
     // Does nothing when the app was not started through nxlink.
     void Start(int argc, char** argv);
     void AttachToUi();

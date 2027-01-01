@@ -32,6 +32,33 @@ namespace inst::ui {
             return space;
         }
 
+        inst::ftp::InstalledVersions ReadPackages(const std::set<std::uint64_t>* wanted, bool gameCard)
+        {
+            inst::ftp::InstalledVersions versions;
+            if (R_FAILED(nsInitialize())) return versions;
+            std::vector<NsApplicationRecord> records(64);
+            for (s32 offset = 0, count = 0; R_SUCCEEDED(nsListApplicationRecord(records.data(), records.size(), offset, &count)) && count > 0; offset += count) {
+                for (s32 i = 0; i < count; i++) {
+                    const u64 base = records[i].application_id;
+                    s32 total = 0, found = 0;
+                    if ((wanted && !wanted->count(base)) || R_FAILED(nsCountApplicationContentMeta(base, &total)) || total <= 0) continue;
+                    std::vector<NsApplicationContentMetaStatus> list(total);
+                    if (R_FAILED(nsListApplicationContentMetaStatus(base, 0, list.data(), total, &found))) continue;
+                    for (s32 k = 0; k < found; k++) {
+                        // Archived titles are listed without a storage.
+                        if (list[k].storageID != NcmStorageId_SdCard && list[k].storageID != NcmStorageId_BuiltInUser &&
+                            !(gameCard && list[k].storageID == NcmStorageId_GameCard)) continue;
+                        const u8 type = list[k].meta_type;
+                        if (type != NcmContentMetaType_Application && type != NcmContentMetaType_Patch && type != NcmContentMetaType_AddOnContent) continue;
+                        auto& version = versions[list[k].application_id];
+                        version = std::max(version, list[k].version);
+                    }
+                }
+            }
+            nsExit();
+            return versions;
+        }
+
         const char* KindName(const inst::ftp::BundleItem& item)
         {
             switch (item.id.kind) {
@@ -45,32 +72,14 @@ namespace inst::ui {
 
     inst::ftp::InstalledVersions InstalledPackages(const std::vector<inst::ftp::LibraryFile>& selected)
     {
-        inst::ftp::InstalledVersions versions;
         std::set<std::uint64_t> wanted;
         for (const auto& file : selected) wanted.insert(inst::ftp::IdentifyPackage(file.path).baseTitleId);
         wanted.erase(0);
-        if (wanted.empty() || R_FAILED(nsInitialize())) return versions;
-        std::vector<NsApplicationRecord> records(64);
-        for (s32 offset = 0, count = 0; R_SUCCEEDED(nsListApplicationRecord(records.data(), records.size(), offset, &count)) && count > 0; offset += count) {
-            for (s32 i = 0; i < count; i++) {
-                const u64 base = records[i].application_id;
-                s32 total = 0, found = 0;
-                if (!wanted.count(base) || R_FAILED(nsCountApplicationContentMeta(base, &total)) || total <= 0) continue;
-                std::vector<NsApplicationContentMetaStatus> list(total);
-                if (R_FAILED(nsListApplicationContentMetaStatus(base, 0, list.data(), total, &found))) continue;
-                for (s32 k = 0; k < found; k++) {
-                    // Archived titles are listed without a storage.
-                    if (list[k].storageID != NcmStorageId_SdCard && list[k].storageID != NcmStorageId_BuiltInUser) continue;
-                    const u8 type = list[k].meta_type;
-                    if (type != NcmContentMetaType_Application && type != NcmContentMetaType_Patch && type != NcmContentMetaType_AddOnContent) continue;
-                    auto& version = versions[list[k].application_id];
-                    version = std::max(version, list[k].version);
-                }
-            }
-        }
-        nsExit();
-        return versions;
+        if (wanted.empty()) return {};
+        return ReadPackages(&wanted, false);
     }
+
+    inst::ftp::InstalledVersions PlayablePackages() { return ReadPackages(nullptr, true); }
 
     ftpInstallPage::ftpInstallPage(std::vector<inst::ftp::BundleItem> bundle) : Layout::Layout(), items(std::move(bundle))
     {
@@ -270,6 +279,7 @@ namespace inst::ui {
         mainApp->LoadLayout(page);
         const bool confirmed = page->loop();
         mainApp->LoadLayout(before);
+        mainApp->RestartFrame();
         inst::config::setConfig();
         if (!confirmed) return files;
         reinstall = page->reinstall;

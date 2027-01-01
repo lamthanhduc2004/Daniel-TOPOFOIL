@@ -44,4 +44,6 @@ namespace inst::ui {
 
     // Versions of the installed games among the selected files, their updates and DLC.
     inst::ftp::InstalledVersions InstalledPackages(const std::vector<inst::ftp::LibraryFile>& selected);
+    // All titles that can be played now, including those on the inserted game card.
+    inst::ftp::InstalledVersions PlayablePackages();
 }

@@ -720,7 +720,7 @@ namespace {
         error.clear();
         outCode = 0;
 
-        if (curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
+        if (!inst::curl::Start()) {
             error = "Failed to initialize HTTP client.";
             return false;
         }
@@ -787,7 +787,7 @@ namespace {
         error.clear();
         outCode = 0;
 
-        if (curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
+        if (!inst::curl::Start()) {
             error = "Failed to initialize HTTP client.";
             return false;
         }
@@ -840,7 +840,7 @@ namespace {
     bool HttpDownloadFileWithAuthAndProgress(const std::string& url, const std::string& outputPath, const std::string& user, const std::string& pass, long timeoutMs, const std::string& expectedSaveType, std::string& error)
     {
         error.clear();
-        if (curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
+        if (!inst::curl::Start()) {
             error = "Failed to initialize HTTP client.";
             return false;
         }
@@ -1042,7 +1042,7 @@ namespace {
     bool UploadZipMultipart(const std::string& url, const std::string& zipPath, const std::string& user, const std::string& pass, std::uint64_t titleId, const std::string& saveType, const std::string& note, std::string& error)
     {
         error.clear();
-        if (curl_global_init(CURL_GLOBAL_ALL) != CURLE_OK) {
+        if (!inst::curl::Start()) {
             error = "Failed to initialize HTTP client.";
             return false;
         }

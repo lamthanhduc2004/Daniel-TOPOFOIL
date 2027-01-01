@@ -1,7 +1,13 @@
 #ifdef DEV_REMOTE
 #include "util/dev_remote.hpp"
 #include "util/ftp_queue.hpp"
+#include "util/curl.hpp"
+#include "util/ftp_bundle.hpp"
+#include "ui/ftpInstallPage.hpp"
 
+#include <iomanip>
+#include <map>
+#include <sstream>
 #include <algorithm>
 #include <atomic>
 #include <cctype>
@@ -30,6 +36,8 @@ extern "C" {
 
 namespace inst::dev
 {
+    std::atomic<std::uint64_t> pretendInstalled{0};
+
     namespace {
         constexpr std::uint16_t kPort = 28780;
         constexpr int kPressFrames = 3;
@@ -87,6 +95,22 @@ namespace inst::dev
                 return {false, "The app did not draw for 15 seconds", {}};
             }
             return {};
+        }
+
+        int g_freeHandles = 0;
+
+        // The launcher keeps its process, so services that an app does not close take
+        // handles away from the next one. Fills the table for a moment: only call this
+        // before other threads exist.
+        int CountFreeHandles()
+        {
+            std::vector<Handle> handles;
+            handles.reserve(2048);
+            u64 value = 0;
+            while (handles.size() < handles.capacity() && R_SUCCEEDED(svcGetInfo(&value, InfoType_ResourceLimit, INVALID_HANDLE, 0)))
+                handles.push_back(static_cast<Handle>(value));
+            for (const Handle handle : handles) svcCloseHandle(handle);
+            return static_cast<int>(handles.size());
         }
 
         Reply Screenshot()
@@ -181,6 +205,35 @@ namespace inst::dev
             if (name == "UDP") return TestUdp(arguments);
             if (name == "WRITE") return TestWrite(arguments);
             if (name == "CONTENT") return CheckContent(arguments);
+            if (name == "LEAK") {
+                inst::curl::leakOnStop = true;
+                return {};
+            }
+            if (name == "PRETEND") {
+                pretendInstalled = std::strtoull(arguments.c_str(), nullptr, 16);
+                return {};
+            }
+            if (name == "INSTALLED") {
+                // What the console reports, next to the newest file on the server.
+                inst::ftp::Library library;
+                inst::ftp::LoadLibrary(library);
+                std::map<std::uint64_t, std::uint32_t> newest;
+                std::map<std::uint64_t, int> dlc;
+                for (const auto& file : library.files) {
+                    const auto id = inst::ftp::IdentifyPackage(file.path);
+                    if (id.kind == inst::ftp::PackageKind::Update) newest[id.titleId] = std::max(newest[id.titleId], inst::ftp::PackageVersion(id));
+                    if (id.kind == inst::ftp::PackageKind::Dlc) dlc[id.baseTitleId]++;
+                }
+                const auto installed = inst::ui::PlayablePackages();
+                std::ostringstream text;
+                text << installed.size() << " titles";
+                for (const auto& title : installed) {
+                    text << "\n" << std::hex << std::setw(16) << std::setfill('0') << title.first << std::dec << " v" << title.second;
+                    if ((title.first & 0xFFF) == 0) text << "; server: update v" << newest[title.first | 0x800] << ", DLC files " << dlc[title.first];
+                }
+                const std::string lines = text.str() + "\n";
+                return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
             if (name == "QUEUE") {
                 // "missing" puts a file that does not exist at the front, to see how a failure is handled.
                 inst::ftp::SavedQueue queue;
@@ -200,7 +253,7 @@ namespace inst::dev
             if (name == "PING") {
                 const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - g_started).count();
                 return {true, std::string(g_slot < 0 ? "other" : kSlots[g_slot]) + " up " + std::to_string(seconds) + "s " + APP_VERSION_FULL +
-                    (appletGetAppletType() == AppletType_Application ? " application" : " applet"), {}};
+                    (appletGetAppletType() == AppletType_Application ? " application" : " applet") + ", free handles at start " + std::to_string(g_freeHandles), {}};
             }
             if (name == "TEXT") {
                 std::lock_guard lock(g_mutex);
@@ -228,6 +281,7 @@ namespace inst::dev
 
     void Start(int argc, char** argv)
     {
+        g_freeHandles = CountFreeHandles();
         if (argc > 0 && argv[0]) {
             const std::string path = argv[0];
             const auto slash = path.rfind('/');

@@ -1,4 +1,5 @@
 #include "util/ftp_client.hpp"
+#include "util/curl.hpp"
 #ifdef DEV_REMOTE
 #include "util/dev_remote.hpp"
 #include "util/dev_speed.hpp"
@@ -27,10 +28,12 @@ namespace inst::ftp {
 
         bool EnsureCurl()
         {
-            static std::once_flag once;
-            static bool ok = false;
-            std::call_once(once, [] { ok = curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK; });
+#ifdef __SWITCH__
+            return inst::curl::Start();
+#else
+            static const bool ok = curl_global_init(CURL_GLOBAL_ALL) == CURLE_OK;
             return ok;
+#endif
         }
 
         struct Buffer {

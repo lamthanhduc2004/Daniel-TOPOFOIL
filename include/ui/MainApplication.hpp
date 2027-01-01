@@ -35,6 +35,9 @@ namespace inst::ui {
             void PostInstallUiUpdate(const std::string& key, std::function<void()> fn) { uiDispatcher.postLatest(key, std::move(fn)); }
             void RunInstallWork(std::function<void()> work);
             bool CallForRender();
+            // Call after drawing frames from inside an input handler. Otherwise the
+            // rest of the current frame is drawn on top of the last of them.
+            void RestartFrame();
             int CreateShowDialog(const std::string& title, const std::string& content, std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon = "");
             pu::ui::Layout::Ref GetCurrentLayout() const { return this->lyt; }
             MainPage::Ref mainPage;

@@ -30,4 +30,13 @@ namespace inst::ftp {
     std::vector<BundleItem> FindBundle(const std::vector<LibraryFile>& selected, const std::vector<LibraryFile>& available,
         const InstalledVersions& installed);
     bool IsIncluded(const BundleItem& item, const BundleOptions& options);
+
+    struct MissingFiles {
+        std::vector<LibraryFile> games;   // Not installed; those added to the server last come first.
+        std::vector<LibraryFile> updates; // Newer than what is installed.
+        std::vector<LibraryFile> dlc;     // For installed games.
+    };
+    // Compares the server with the console. Each title is listed once, in its
+    // newest version. Files without a title ID are left out.
+    MissingFiles FindMissing(const std::vector<LibraryFile>& available, const InstalledVersions& installed, std::int64_t now);
 }
