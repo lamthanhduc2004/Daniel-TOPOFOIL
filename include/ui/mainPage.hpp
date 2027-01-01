@@ -19,7 +19,6 @@ namespace inst::ui {
             void mtpInstallMenuItem_Click();
             void backupSaveDataMenuItem_Click();
             void settingsMenuItem_Click();
-            void exitMenuItem_Click();
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);
             Image::Ref awooImage;
             Image::Ref titleImage;
@@ -65,7 +64,6 @@ namespace inst::ui {
             pu::ui::elm::MenuItem::Ref mtpInstallMenuItem;
             pu::ui::elm::MenuItem::Ref backupSaveDataMenuItem;
             pu::ui::elm::MenuItem::Ref settingsMenuItem;
-            pu::ui::elm::MenuItem::Ref exitMenuItem;
             std::vector<Rectangle::Ref> mainGridTiles;
             std::vector<Image::Ref> mainGridIcons;
             std::vector<OverflowText::Ref> mainGridLabels;
@@ -77,6 +75,5 @@ namespace inst::ui {
             int promptBackupUserSelection(const std::vector<std::string>& userLabels, int preferredIndex);
             void setBackupUserPickerVisible(bool visible);
             void activateSelectedMainItem();
-            void showSelectedMainInfo();
     };
 }

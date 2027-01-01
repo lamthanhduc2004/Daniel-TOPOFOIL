@@ -59,7 +59,7 @@ namespace inst::ui {
             Rectangle::Ref botRect;
             Rectangle::Ref sideNavRect;
             TextBlock::Ref pageInfoText;
-            pu::ui::elm::Menu::Ref menu;
+            inst::theme::Menu::Ref menu;
             bool touchActive = false;
             bool touchMoved = false;
             int touchStartX = 0;

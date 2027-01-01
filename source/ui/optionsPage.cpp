@@ -1205,7 +1205,8 @@ namespace inst::ui {
                 this->closeRemoteList();
                 return;
             }
-            mainApp->LoadLayout(mainApp->mainPage);
+            if (mainApp->optionsFromGames) mainApp->ftppage->show();
+            else mainApp->LoadLayout(mainApp->mainPage);
         }
         const bool leftPressed = (Down & (HidNpadButton_Left | HidNpadButton_StickLLeft | HidNpadButton_StickRLeft)) != 0;
         const bool rightPressed = (Down & (HidNpadButton_Right | HidNpadButton_StickLRight | HidNpadButton_StickRRight)) != 0;

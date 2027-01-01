@@ -28,7 +28,7 @@ namespace inst::ui {
     bool updateFinished = false;
     bool offlineDbUpdateCheckFinished = false;
     constexpr int kMainGridCols = 4;
-    constexpr int kMainGridItemCount = 10;
+    constexpr int kMainGridItemCount = 9;
     constexpr int kMainGridTileWidth = 285;
     constexpr int kMainGridTileHeight = 170;
     constexpr int kMainGridGapX = 16;
@@ -247,7 +247,7 @@ namespace inst::ui {
                                 inst::ui::instPage::setInstInfoText(stage);
                                 inst::ui::instPage::setInstBarPerc(percent);
                             });
-                        mainApp->LoadLayout(mainApp->mainPage);
+                        mainApp->LoadStartPage();
                         if (!apply.success) {
                             mainApp->CreateShowDialog("Offline DB update", "Update failed:\n" + apply.error, {"common.ok"_lang}, true);
                         } else {
@@ -303,7 +303,7 @@ namespace inst::ui {
         this->batteryOutline = Rectangle::New(0, 0, 24, 12, COLOR("#FFFFFF66"));
         this->batteryFill = Rectangle::New(0, 0, 0, 10, COLOR("#4CD964FF"));
         this->batteryCap = Rectangle::New(0, 0, 3, 6, COLOR("#FFFFFF66"));
-        const std::string mainButtonsText = "main.buttons"_lang + "     " + "main.info.button"_lang;
+        const std::string mainButtonsText = "\uE0E0 Select    \uE0E1 Back";
         this->butText = TextBlock::New(10, 678, mainButtonsText, 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
         this->bottomHintSegments = BuildBottomHintSegments(mainButtonsText, 10, 20);
@@ -348,9 +348,6 @@ namespace inst::ui {
         this->settingsMenuItem = pu::ui::elm::MenuItem::New("main.menu.set"_lang);
         this->settingsMenuItem->SetColor(COLOR("#FFFFFFFF"));
         this->settingsMenuItem->SetIcon(inst::theme::Asset("romfs:/images/icons/settings.png"));
-        this->exitMenuItem = pu::ui::elm::MenuItem::New("main.menu.exit"_lang);
-        this->exitMenuItem->SetColor(COLOR("#FFFFFFFF"));
-        this->exitMenuItem->SetIcon(inst::theme::Asset("romfs:/images/icons/exit-run.png"));
         const auto tileColor = inst::theme::Color("panel", inst::config::oledMode ? COLOR("#1A1A1ACC") : COLOR("#170909CC"));
         const auto highlightColor = inst::theme::Color("highlight", inst::config::oledMode ? COLOR("#FF4D4D66") : COLOR("#FF4D4D88"));
         const std::vector<std::string> gridLabels = {
@@ -362,8 +359,7 @@ namespace inst::ui {
             "main.menu.net"_lang,
             "main.menu.backup"_lang,
             "main.menu.set"_lang,
-            "Browse FTP server",
-            "main.menu.exit"_lang
+            "Games on the FTP server"
         };
         const std::vector<std::string> gridIcons = {
             inst::theme::Asset("romfs:/images/icons/remote.png"),
@@ -374,8 +370,7 @@ namespace inst::ui {
             inst::theme::Asset("romfs:/images/icons/cloud-download.png"),
             inst::theme::Asset("romfs:/images/icons/save-data-cloud.png"),
             inst::theme::Asset("romfs:/images/icons/settings.png"),
-            inst::theme::Asset("romfs:/images/icons/folder.png"),
-            inst::theme::Asset("romfs:/images/icons/exit-run.png")
+            inst::theme::Asset("romfs:/images/icons/folder.png")
         };
         this->mainGridTiles.reserve(kMainGridItemCount);
         this->mainGridIcons.reserve(kMainGridItemCount);
@@ -491,7 +486,7 @@ namespace inst::ui {
 
     void MainPage::ftpMenuItem_Click() {
         // The saved list also opens without a network connection.
-        mainApp->ftppage->start();
+        mainApp->ftppage->show();
     }
 
     void MainPage::mtpInstallMenuItem_Click() {
@@ -693,12 +688,8 @@ namespace inst::ui {
         mainApp->CreateShowDialog("main.menu.backup"_lang, summary, {"common.ok"_lang}, true);
     }
 
-    void MainPage::exitMenuItem_Click() {
-        mainApp->FadeOut();
-        mainApp->Close();
-    }
-
     void MainPage::settingsMenuItem_Click() {
+        mainApp->optionsFromGames = false;
         mainApp->LoadLayout(mainApp->optionspage);
     }
 
@@ -823,62 +814,9 @@ namespace inst::ui {
             case 8:
                 this->ftpMenuItem_Click();
                 break;
-            case 9:
-                this->exitMenuItem_Click();
-                break;
             default:
                 break;
         }
-    }
-
-    void MainPage::showSelectedMainInfo() {
-        std::string title;
-        std::string desc;
-        switch (this->selectedMainIndex) {
-            case 0:
-                title = "main.menu.remote"_lang;
-                desc = "main.info.remote"_lang;
-                break;
-            case 1:
-                title = "main.menu.sd"_lang;
-                desc = "main.info.sd"_lang;
-                break;
-            case 2:
-                title = "main.menu.hdd"_lang;
-                desc = "main.info.hdd"_lang;
-                break;
-            case 3:
-                title = "main.menu.mtp"_lang;
-                desc = "main.info.mtp"_lang;
-                break;
-            case 4:
-                title = "main.menu.usb"_lang;
-                desc = "main.info.usb"_lang;
-                break;
-            case 5:
-                title = "main.menu.net"_lang;
-                desc = "main.info.net"_lang;
-                break;
-            case 6:
-                title = "main.menu.backup"_lang;
-                desc = "main.info.backup"_lang;
-                break;
-            case 7:
-                title = "main.menu.set"_lang;
-                desc = "main.info.set"_lang;
-                break;
-            case 8:
-                title = "Browse FTP server";
-                desc = "Connect directly to an FTP server, such as a NAS, and browse its\nNSP/NSZ/XCI/XCZ files.";
-                break;
-            case 9:
-                title = "main.menu.exit"_lang;
-                desc = "main.info.exit"_lang;
-                break;
-            default:
-                return;
-        }
-        mainApp->CreateShowDialog(title, desc, {"common.ok"_lang}, true);
     }
 
     void MainPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
@@ -891,12 +829,10 @@ namespace inst::ui {
             Down |= FindBottomHintButton(this->bottomHintSegments, bottomTapX);
         }
         inst::util::playNavigationClickIfNeeded(Down);
-        if (((Down & HidNpadButton_Plus) || (Down & HidNpadButton_Minus) || (Down & HidNpadButton_B)) && mainApp->IsShown()) {
-            mainApp->FadeOut();
-            mainApp->Close();
-        }
-        if (Down & HidNpadButton_Y) {
-            this->showSelectedMainInfo();
+        if (Down & HidNpadButton_B) {
+            if (ftpPage::HasServer()) mainApp->LoadStartPage();
+            else mainApp->AskExit();
+            return;
         }
         if (Down & (HidNpadButton_Left | HidNpadButton_StickLLeft | HidNpadButton_StickRLeft)) {
             if ((this->selectedMainIndex % kMainGridCols) > 0) {

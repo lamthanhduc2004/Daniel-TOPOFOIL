@@ -53,6 +53,10 @@ static void TestText()
 {
     CHECK(FitColumns("short", 10) == "short" && FitColumns("0123456789A", 10) == "0123456...");
     CHECK(FitColumns("\xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0", 5) == "\xE3\x82\xB2...");
+    CHECK(FitRow("short", " [1 MB]", 20) == "short [1 MB]" && FitRow("", "", 20).empty());
+    CHECK(FitRow("a long name of a game [Update v1]", " [1 MB]", 32) == "a long nam... [Update v1] [1 MB]");
+    CHECK(FitRow("a long name of a game", " [1 MB]", 20) == "a long nam... [1 MB]");
+    CHECK(FitRow("ABCDEFGHIJKL", "", 12) == "ABCDEFG...");
     CHECK(WrapColumns("one two three", 7, 5) == "one two\nthree");
     CHECK(WrapColumns("abcdefghij", 4, 5) == "abcd\nefgh\nij");
     CHECK(WrapColumns("one two three four five", 7, 2) == "one two\nthre...");

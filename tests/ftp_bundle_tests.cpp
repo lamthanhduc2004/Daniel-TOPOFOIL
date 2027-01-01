@@ -75,6 +75,11 @@ int main()
     missing = FindMissing({dated("/a1 [0100000000030000].nsp", "20250101000000"), dated("/a2 [0100000000040000].nsp", "L:Dec 30 23:59"),
         dated("/a3 [0100000000050000].nsp", ""), dated("/a4 [0100000000060000].nsp", "L:2026-05-01 10:00")}, {}, now);
     Check(names(missing.games) == "a2 a4 a1 a3 ", "games by date, newest first, unknown dates last");
+    auto games = FindGames({File("/b2 [0100000000020000].nsp"), File("/u1 [0100000000020800][v65536].nsp"), File("/A1 [0100000000010000].xci"),
+        File("/d1 [0100000000011001].nsp"), File("/c3 without ID.nsp")});
+    Check(names(games) == "b2 A1 c3 ", "games and files without an ID, but no updates or DLC");
+    SortByTitle(games, [](const std::string& path) { return BaseName(path); });
+    Check(names(games) == "A1 b2 c3 ", "sorted without regard to case");
     if (!failures) std::cout << "ftp bundle tests passed\n";
     return failures ? 1 : 0;
 }

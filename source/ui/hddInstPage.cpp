@@ -113,9 +113,9 @@ namespace inst::ui {
     }
 
     void hddInstPage::refreshBottomHint() {
-        const std::string base = queueAddMode
+        const std::string base = GameListHints(queueAddMode
             ? " Select     Add to queue     Queue"
-            : "inst.hdd.buttons"_lang;
+            : "inst.hdd.buttons"_lang);
         const std::string action = inst::config::usbHddShowHiddenFiles
             ? "inst.hdd.hide_hidden"_lang : "inst.hdd.show_hidden"_lang;
         this->butText->SetText(base + "     " + action);
@@ -252,6 +252,33 @@ namespace inst::ui {
         } else dialogResult = mainApp->CreateShowDialog("inst.target.desc00"_lang + std::to_string(this->selectedTitles.size()) + "inst.target.desc01"_lang, "common.cancel_desc"_lang, {"inst.target.opt0"_lang, "inst.target.opt1"_lang}, false);
         if (dialogResult == -1) return;
         hddInstStuff::installNspFromFile(this->selectedTitles, dialogResult, this->ourFiles);
+        // A must not install the same files again.
+        const int row = this->menu->GetSelectedIndex();
+        this->drawMenuItems(true, this->currentDir);
+        this->menu->SetSelectedIndex(std::min<int>(row, this->menu->GetItems().size() - 1));
+    }
+
+    // Opens a folder. Installs the selected files or, without any, this one.
+    void hddInstPage::activateRow() {
+        const int row = this->menu->GetSelectedIndex();
+        const auto folders = this->ourDirectories.size() + (this->currentDir != rootDir ? 1 : 0);
+        if (!inst::util::FileRowIndex(row, folders, this->ourFiles.size())) {
+            this->selectNsp(row);
+            return;
+        }
+        const bool single = this->selectedTitles.empty();
+        if (single) this->selectNsp(row);
+        if (!this->selectedTitles.empty()) this->startInstall();
+        if (single && !this->queueAddMode && !this->selectedTitles.empty()) this->drawMenuItems(true, this->currentDir);
+    }
+
+    void hddInstPage::selectAll() {
+        std::vector<std::filesystem::path> files;
+        for (const auto& file : this->ourFiles)
+            if (!this->queueAddMode || instPage::canEnqueueTitle(file.string())) files.push_back(file);
+        if (this->selectedTitles.size() == files.size()) files.clear();
+        this->selectedTitles = std::move(files);
+        this->drawMenuItems(false, this->currentDir);
     }
 
     void hddInstPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
@@ -271,11 +298,6 @@ namespace inst::ui {
             return;
         }
         if (queueAddMode && (Down & HidNpadButton_B)) { instPage::showQueue(); return; }
-        if (queueAddMode && (Down & HidNpadButton_Y)) {
-            if (!selectedTitles.empty()) selectedTitles.clear();
-            else for (const auto& path : ourFiles) if (instPage::canEnqueueTitle(path.string())) selectedTitles.push_back(path);
-            drawMenuItems(false, currentDir); Down &= ~HidNpadButton_Y;
-        }
 
         if (!Pos.IsEmpty()) {
             if (!this->touchTapActive) {
@@ -301,10 +323,7 @@ namespace inst::ui {
                 }
 
                 if (doubleTap) {
-                    this->selectNsp(tappedIndex);
-                    if (this->ourFiles.size() == 1 && this->selectedTitles.size() == 1) {
-                        this->startInstall();
-                    }
+                    this->activateRow();
                     this->hasLastTap = false;
                     this->lastTapIndex = -1;
                 } else {
@@ -318,34 +337,25 @@ namespace inst::ui {
         }
 
         if (Down & HidNpadButton_B) {
-            mainApp->LoadLayout(mainApp->mainPage);
-        }
-        if (Down & HidNpadButton_A) {
-            this->selectNsp(this->menu->GetSelectedIndex());
-            if (this->ourFiles.size() == 1 && this->selectedTitles.size() == 1) {
-                this->startInstall();
+            if (this->currentDir != rootDir) {
+                this->drawMenuItems(true, this->currentDir.parent_path());
+                this->menu->SetSelectedIndex(0);
+            } else {
+                mainApp->LoadLayout(mainApp->mainPage);
             }
+            return;
+        }
+        if (Down & (HidNpadButton_ZL | HidNpadButton_ZR)) this->menu->MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
+        if (Down & HidNpadButton_A) {
             this->hasLastTap = false;
             this->lastTapIndex = -1;
+            this->activateRow();
+            return;
         }
-        if ((Down & HidNpadButton_Y)) {
-            if (this->selectedTitles.size() == this->ourFiles.size()) this->drawMenuItems(true, currentDir);
-            else {
-                this->selectedTitles = this->ourFiles;
-                this->drawMenuItems(false, currentDir);
-            }
+        if (Down & HidNpadButton_Y) {
+            const int row = this->menu->GetSelectedIndex();
+            if (inst::util::FileRowIndex(row, this->ourDirectories.size() + (this->currentDir != rootDir ? 1 : 0), this->ourFiles.size())) this->selectNsp(row);
         }
-        if ((Down & HidNpadButton_X)) {
-            inst::ui::mainApp->CreateShowDialog("inst.hdd.help.title"_lang, "inst.hdd.help.desc"_lang, {"common.ok"_lang}, true);
-        }
-        if (Down & HidNpadButton_Plus) {
-            if (this->menu->GetItems().empty()) return;
-            if (this->selectedTitles.empty() && inst::util::FileRowIndex(this->menu->GetSelectedIndex(),
-                    ourDirectories.size() + (currentDir != rootDir ? 1 : 0), ourFiles.size())) {
-                this->selectNsp(this->menu->GetSelectedIndex());
-            }
-            if (this->selectedTitles.size() > 0) this->startInstall();
-        }
+        if ((Down & HidNpadButton_X) && mainApp->AskFileMenu("inst.hdd.help.title"_lang, "inst.hdd.help.desc"_lang)) this->selectAll();
     }
 }
-

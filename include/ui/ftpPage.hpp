@@ -5,13 +5,16 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 #include <pu/Plutonium>
 #include "ui/bottomHint.hpp"
+#include "ui/coverGrid.hpp"
 #include "util/ftp_bundle.hpp"
 #include "util/ftp_client.hpp"
 #include "util/ftp_library.hpp"
 #include "util/ftp_queue.hpp"
+#include "util/theme.hpp"
 
 using namespace pu::ui::elm;
 namespace inst::ui {
@@ -23,14 +26,16 @@ namespace inst::ui {
             ftpPage();
             ~ftpPage();
             PU_SMART_CTOR(ftpPage)
-            void start();
+            // The start page of the app once a server has been set up.
+            void show();
+            static bool HasServer();
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);
             // Browsing for more files while an installation is running.
             void beginQueueAddMode();
             void endQueueAddMode();
             // The network must stay up until this has returned.
             void stopBackgroundWork();
-            pu::ui::elm::Menu::Ref menu;
+            inst::theme::Menu::Ref menu;
             TextBlock::Ref pageInfoText;
             Image::Ref titleImage;
             TextBlock::Ref appVersionText;
@@ -52,7 +57,9 @@ namespace inst::ui {
             Rectangle::Ref batteryFill;
             Rectangle::Ref batteryCap;
         private:
-            enum class View { Form, Browser };
+            enum class View { Form, Browser, Actions };
+            enum Side { SideGames, SideNewGames, SideUpdates, SideDlc, SideQueue, SideFiles, SideOther, SideOptions, SideCount };
+            enum class Action { SelectAll, Clear, Names, Rescan, Connection, TestRead };
             enum class Task { Browse, TestConnection, TestFile, Sync };
             // Written by the worker before done is set, read by the UI afterwards.
             struct Operation {
@@ -85,15 +92,29 @@ namespace inst::ui {
             std::vector<inst::ftp::Entry> entries;
             std::vector<inst::ftp::LibraryFile> selectedFiles; // Kept while changing folders.
             std::string searchQuery;     // Not empty: entries are search results.
-            enum class NewList { None, Games, Updates, Dlc };
-            NewList newList = NewList::None; // Otherwise entries are what the console lacks. Shares the rest with the search.
-            std::string searchReturnPath;
-            std::vector<inst::ftp::Entry> searchReturnEntries; // The live folder to return to.
+            enum class NewList { None, All, Games, Updates, Dlc };
+            NewList newList = NewList::None; // All games, or what the console lacks, instead of a folder.
+            NewList searchReturnList = NewList::None; // List the search was started from.
+            std::string searchReturnPath; // The folder to return to.
+            std::vector<inst::ftp::Entry> searchReturnEntries; // The same without a saved list.
             std::size_t searchTotal = 0;
             bool showTitles = true;      // Titles instead of file names.
-            struct Place { std::string path; std::string query; NewList list = NewList::None; std::string returnPath; std::vector<inst::ftp::LibraryFile> selection; std::vector<inst::ftp::Entry> entries; };
+            struct Place { std::string path; std::string query; NewList list = NewList::None; NewList returnList = NewList::None; std::string returnPath; std::vector<inst::ftp::LibraryFile> selection; std::vector<inst::ftp::Entry> entries; };
+            std::vector<Action> actions; // Rows of the page's own menu.
+            std::string actionsReturnName; // Row to focus afterwards.
             bool queueAddMode = false;
             Place queueSavedPlace;
+            inst::theme::Menu::Ref side;  // Left menu.
+            std::vector<TextBlock::Ref> sideCounts;
+            TextBlock::Ref emptyText;     // Says why a list is empty.
+            inst::ftp::MissingFiles missing; // As of the last count.
+            bool sideActive = false;
+            bool countsStale = false;    // Counting takes a moment, so it waits until the list is on screen.
+            int countsDelay = 0;
+            int openPending = 0;         // Frames until the server is opened, so that the page shows first.
+            std::chrono::steady_clock::time_point scanTriedAt{};
+            CoverGrid::Ref grid;         // Replaces the rows of game lists; see showsGrid.
+            TextBlock::Ref gridTitle;    // Full name of the focused cover.
             Image::Ref coverImage;
             TextBlock::Ref detailText;
             std::string detailPath;      // File the panel describes, or about to.
@@ -127,6 +148,25 @@ namespace inst::ui {
             int lastTapIndex = -1;
             std::chrono::steady_clock::time_point lastTapTime{};
 
+            void start();
+            void setSideVisible(bool visible);
+            void focusSide(bool active);
+            void syncSide();
+            int currentSide() const;
+            void openSide(int index);
+            void openFiles();
+            void markCountsStale() { this->countsStale = true; this->countsDelay = 0; }
+            void refreshCounts();
+            const std::string& titleOf(const std::string& path);
+            std::unordered_map<std::string, std::string> titles; // By path.
+            void goBack();
+            // Folders are always rows.
+            bool showsGrid() const;
+            int focusedIndex() const;
+            void toggleGrid();
+            bool moveInGrid(u64 down, bool held = false);
+            inst::util::HeldRepeat gridRepeat;
+            CoverGrid::Source gridSource();
             void setHeading(const std::string& text);
             void setHints(const std::string& text);
             void addRow(const std::string& text, const std::string& icon);
@@ -140,7 +180,10 @@ namespace inst::ui {
             const inst::ftp::Entry* entryAt(int index) const;
             bool isSelected(const std::string& path) const;
             void toggleSelection(const inst::ftp::Entry& entry);
-            void showOptions();
+            void showSelection();
+            std::string browserHints() const;
+            void showActions();
+            void runAction(Action action);
             void startInstall();
             void runInstall(const std::vector<inst::ftp::QueuedFile>& files);
             std::vector<inst::ftp::QueuedFile> savedQueue() const;
@@ -152,7 +195,6 @@ namespace inst::ui {
             bool inSearch() const { return !this->searchQuery.empty() || this->newList != NewList::None; }
             void clearSearch() { this->searchQuery.clear(); this->newList = NewList::None; }
             void enterSearch();
-            void askNewList();
             void showNewList(NewList list, const std::string& selectName = "");
             inst::ftp::MissingFiles findMissing();
             void refreshSearch(const std::string& selectName = "");

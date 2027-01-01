@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <chrono>
 #include <pu/Plutonium>
+#include "util/theme.hpp"
 #include "ui/bottomHint.hpp"
 
 using namespace pu::ui::elm;
@@ -11,8 +12,10 @@ namespace inst::ui {
         public:
             sdInstPage();
             PU_SMART_CTOR(sdInstPage)
-            pu::ui::elm::Menu::Ref menu;
+            inst::theme::Menu::Ref menu;
             void startInstall();
+            void activateRow();
+            void selectAll();
             void beginQueueAddMode();
             void endQueueAddMode();
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);

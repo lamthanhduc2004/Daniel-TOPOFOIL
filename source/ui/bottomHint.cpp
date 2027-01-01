@@ -48,6 +48,7 @@ namespace inst::ui {
                 case 0xE0E8: return HidNpadButton_StickR;
                 case 0xE0E9: return HidNpadButton_StickR;
                 case 0xE0EA: return HidNpadButton_StickR;
+                case 0xE0ED: return HidNpadButton_Left;
                 case 0xE0EF: return HidNpadButton_Plus;
                 case 0xE0F0: return HidNpadButton_Minus;
                 case 0xE085: return HidNpadButton_ZL;
@@ -117,6 +118,22 @@ namespace inst::ui {
             x += width + spacerWidth;
         }
         return segments;
+    }
+
+    std::string GameListHints(const std::string& hints) {
+        std::string select, install, search, rest;
+        for (const auto& segment : splitSegments(hints)) {
+            const auto buttons = extractButtons(segment);
+            const auto space = segment.find(' ', segment.find_first_not_of(' '));
+            const std::string label = space == std::string::npos ? "" : segment.substr(space);
+            const auto button = buttons.size() == 1 ? buttons[0] : 0;
+            if (button == HidNpadButton_A) select = label;
+            else if (button == HidNpadButton_Plus) install = label;
+            else if (button == HidNpadButton_ZR) search = label;
+            else if (button != HidNpadButton_Y && button != HidNpadButton_X) rest += "    " + segment;
+        }
+        if (select.empty() || install.empty()) return hints;
+        return "\uE0E0" + install + "    \uE0E3" + select + (search.empty() ? "" : "    \uE0EF" + search) + "    \uE0E2 More" + rest;
     }
 
     std::uint64_t FindBottomHintButton(const std::vector<BottomHintSegment>& segments, int touchX) {

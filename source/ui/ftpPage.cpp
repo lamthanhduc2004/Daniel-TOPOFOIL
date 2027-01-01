@@ -23,17 +23,20 @@
 
 namespace inst::ui {
     extern MainApplication *mainApp;
+    void mainMenuThread(); // Questions asked after starting the app; see mainPage.cpp.
 
     namespace {
         enum FormRow { RowHost, RowPort, RowUser, RowPassword, RowPath, RowSecurity, RowTest, RowConnect };
 
         const char* kFormHints = "\uE0E0 Edit/Select    \uE0E3 Clear field    \uE0E1 Back";
-        const char* kBrowserHints = "\uE0E0 Open/Select    \uE0EF Install    \uE0F0 Options    \uE0E7 Search    \uE0E6 New    \uE0E3 Rescan    \uE0E2 Connection    \uE0E1 Back";
-        const char* kQueueHints = "\uE0E0 Open/Select    \uE0EF Add to queue    \uE0F0 Options    \uE0E7 Search    \uE0E6 New    \uE0E1 Queue";
         const char* kBusyHints = "\uE0E1 Cancel";
 
         constexpr std::size_t kMaxSearchResults = 500;
-        constexpr int kListWidth = 900; // The rest of the screen describes the focused file.
+        constexpr int kSideWidth = 250;
+        constexpr int kSideRowHeight = 56;
+        constexpr int kListWidth = 690; // The rest of the screen describes the focused file.
+        constexpr int kRowColumns = 47;
+        constexpr int kGridY = 185;
 
         bool SameProfile(const inst::ftp::Profile& a, const inst::ftp::Profile& b)
         {
@@ -121,7 +124,18 @@ namespace inst::ui {
         this->pageInfoText->SetColor(COLOR("#FFFFFFFF"));
         this->butText = TextBlock::New(10, 678, kFormHints, 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
-        this->menu = inst::theme::Menu::New(0, 136, 1280, COLOR("#FFFFFF00"), 50, 10);
+        this->menu = inst::theme::Menu::New(0, 136, 1280, COLOR("#FFFFFF00"), 50, 10, 22);
+        this->side = inst::theme::Menu::New(0, 136, kSideWidth, inst::theme::Color("panel", COLOR("#FFFFFF10")), kSideRowHeight, SideCount, 22);
+        this->side->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#FFFFFF44")));
+        for (const char* name : {"Games", "New games", "Updates", "DLC", "Queue", "File browser", "Other sources", "Options"}) {
+            auto row = pu::ui::elm::MenuItem::New(name);
+            row->SetColor(COLOR("#FFFFFFFF"));
+            this->side->AddItem(row);
+            auto count = TextBlock::New(0, 136 + static_cast<int>(this->sideCounts.size()) * kSideRowHeight + 18, "", 18);
+            count->SetColor(COLOR("#FFFFFF99"));
+            this->sideCounts.push_back(count);
+        }
+        this->side->SetActive(false);
         if (inst::config::oledMode) {
             this->menu->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#FFFFFF33")));
             this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#FFFFFF66")));
@@ -129,6 +143,12 @@ namespace inst::ui {
             this->menu->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#00000033")));
             this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#17090980")));
         }
+        this->menu->SetRepeat(true);
+        this->menu->SetMarked([this](s32 index) {
+            if (this->view != View::Browser || this->selectedFiles.empty()) return false;
+            const auto* entry = this->entryAt(index);
+            return entry != nullptr && !entry->isDirectory && this->isSelected(inst::ftp::JoinPath(this->currentPath, entry->name));
+        });
         this->Add(this->topRect);
         this->Add(this->infoRect);
         this->Add(this->botRect);
@@ -154,13 +174,31 @@ namespace inst::ui {
         this->Add(this->butText);
         this->Add(this->pageInfoText);
         this->Add(this->menu);
-        this->coverImage = Image::New(962, 156, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
-        this->detailText = TextBlock::New(920, 430, "", 20);
+        this->Add(this->side);
+        for (auto& count : this->sideCounts) this->Add(count);
+        this->coverImage = Image::New(982, 156, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
+        this->detailText = TextBlock::New(956, 430, "", 20);
         this->detailText->SetColor(COLOR("#FFFFFFFF"));
+        this->emptyText = TextBlock::New(kSideWidth + 40, 160, "", 22);
+        this->emptyText->SetColor(COLOR("#FFFFFFAA"));
+        this->Add(this->emptyText);
         this->Add(this->coverImage);
         this->Add(this->detailText);
+        this->grid = CoverGrid::New(kSideWidth + 26, kGridY, this->gridSource());
+        this->gridTitle = TextBlock::New(kSideWidth + 22, 146, "", 22);
+        this->gridTitle->SetColor(COLOR("#FFFFFFFF"));
+        this->Add(this->grid);
+        this->Add(this->gridTitle);
         this->setPanelVisible(false);
-        this->AddThread([this] { this->pollOperation(); });
+        this->setSideVisible(false);
+        this->AddThread([this] {
+            if (this->openPending > 0) {
+                if (--this->openPending == 0) this->start();
+                return;
+            }
+            this->pollOperation();
+            if (!this->operation && !this->queueAddMode && !this->handlingInput && !mainApp->IsDialogOpen()) mainMenuThread();
+        });
     }
 
     ftpPage::~ftpPage() {
@@ -200,6 +238,203 @@ namespace inst::ui {
         this->menu->AddItem(row);
     }
 
+    bool ftpPage::HasServer() {
+        return !inst::ftp::LoadProfile().host.empty();
+    }
+
+    void ftpPage::show() {
+        mainApp->LoadLayout(mainApp->ftppage);
+        if (this->browserLoaded || this->operation) {
+            // Something may have been installed in the meantime.
+            this->markCountsStale();
+            this->titles.clear(); // The language or the title database may have changed.
+            this->grid->Clear();
+            this->detailPath.clear();
+            return;
+        }
+        this->setHeading("Opening the game list...");
+        this->setHints("");
+        this->openPending = 2;
+    }
+
+    // Looking up thousands of titles takes about a second.
+    const std::string& ftpPage::titleOf(const std::string& path) {
+        const auto found = this->titles.find(path);
+        return found != this->titles.end() ? found->second : this->titles.emplace(path, ftpInstStuff::packageTitle(path)).first->second;
+    }
+
+    void ftpPage::setSideVisible(bool visible) {
+        this->side->SetVisible(visible);
+        for (auto& count : this->sideCounts) count->SetVisible(visible);
+        this->emptyText->SetVisible(false);
+        const bool covers = visible && this->showsGrid();
+        this->grid->SetVisible(covers);
+        this->gridTitle->SetVisible(covers);
+        this->menu->SetVisible(!covers);
+        this->menu->SetX(visible ? kSideWidth : 0);
+        this->menu->SetWidth(visible ? kListWidth : 1280);
+    }
+
+    void ftpPage::focusSide(bool active) {
+        this->sideActive = active;
+        this->side->SetActive(active);
+        this->menu->SetActive(!active);
+        this->grid->SetActive(!active);
+        this->syncSide();
+        this->setHints(active ? "\uE0E0 Open    \uE0E1 Back to the list" : this->browserHints());
+    }
+
+    int ftpPage::currentSide() const {
+        switch (this->searchQuery.empty() ? this->newList : this->searchReturnList) {
+            case NewList::All: return SideGames;
+            case NewList::Games: return SideNewGames;
+            case NewList::Updates: return SideUpdates;
+            case NewList::Dlc: return SideDlc;
+            default: return SideFiles;
+        }
+    }
+
+    // While the user is moving through the left menu, it keeps their place.
+    void ftpPage::syncSide() {
+        if (!this->sideActive) this->side->SetSelectedIndex(this->currentSide());
+    }
+
+    void ftpPage::openSide(int index) {
+        this->focusSide(false);
+        if (index == SideQueue) {
+            if (this->queueAddMode) instPage::showQueue();
+            else if (this->savedQueue().empty()) ShowMessage("Queue", "No files are waiting to be installed.\n\nPress \uE0E0 on a game to install it, or select\nseveral with \uE0E3 first.");
+            else this->offerQueue();
+            return;
+        }
+        if (index == SideOther || index == SideOptions) {
+            if (this->queueAddMode) {
+                ShowMessage("Installing", "This is available again after the installation.");
+                return;
+            }
+            if (index == SideOptions) {
+                mainApp->optionsFromGames = true;
+                mainApp->LoadLayout(mainApp->optionspage);
+                return;
+            }
+            // Leave the network to the other source; see pollScan.
+            if (this->scan && !this->scan->done) {
+                this->stopScan();
+                this->scanStarted = false;
+            }
+            mainApp->LoadLayout(mainApp->mainPage);
+            return;
+        }
+        if (index == this->currentSide() && this->searchQuery.empty()) return;
+        this->keepPartial();
+        if (index == SideFiles) {
+            this->openFiles();
+            return;
+        }
+        this->enterSearch();
+        this->showNewList(index == SideGames ? NewList::All : index == SideNewGames ? NewList::Games :
+            index == SideUpdates ? NewList::Updates : NewList::Dlc);
+    }
+
+    // The folder that was open last.
+    void ftpPage::openFiles() {
+        if (this->usingLibrary) {
+            this->openFolder(this->nearestFolder(this->searchReturnPath));
+            return;
+        }
+        this->clearSearch();
+        this->currentPath = this->searchReturnPath;
+        this->entries = this->searchReturnEntries; // Kept: a queue may return to the search.
+        this->drawBrowser("");
+    }
+
+    void ftpPage::refreshCounts() {
+        this->countsStale = false;
+#ifdef DEV_REMOTE
+        const auto started = std::chrono::steady_clock::now();
+#endif
+        const auto known = this->knownFiles();
+        this->missing = this->findMissing();
+        const auto& missing = this->missing;
+        const std::size_t counts[] = {inst::ftp::FindGames(known).size(), missing.games.size(), missing.updates.size(), missing.dlc.size(),
+            this->queueAddMode ? 0 : this->savedQueue().size()};
+        for (std::size_t i = 0; i < std::size(counts); i++) {
+            this->sideCounts[i]->SetText(i == SideQueue && counts[i] == 0 ? "" : std::to_string(counts[i]));
+            this->sideCounts[i]->SetX(kSideWidth - 16 - this->sideCounts[i]->GetTextWidth());
+        }
+#ifdef DEV_REMOTE
+        inst::dev::Log("Counting the lists took %d ms", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
+#endif
+    }
+
+    // From the results of a search to where it was started, from a folder to its
+    // parent, then to all games, and from there out of the app.
+    void ftpPage::goBack() {
+        if (!this->searchQuery.empty()) this->leaveSearch();
+        else if (this->queueAddMode) instPage::showQueue();
+        else if (this->newList == NewList::None && this->currentPath != this->topPath() && this->currentPath != inst::ftp::NormalizePath(this->profile.path)) this->openParent();
+        else if (this->newList != NewList::All && !this->knownFiles().empty()) this->openSide(SideGames);
+        else mainApp->AskExit();
+    }
+
+    bool ftpPage::showsGrid() const {
+        return inst::config::ftpGrid && this->view == View::Browser && this->inSearch();
+    }
+
+    int ftpPage::focusedIndex() const {
+        if (this->showsGrid()) return this->grid->position.Count() > 0 ? this->grid->position.Index() : -1;
+        return this->menu->GetItems().empty() ? -1 : this->menu->GetSelectedIndex();
+    }
+
+    void ftpPage::toggleGrid() {
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
+        const std::string focused = found != nullptr ? found->name : "";
+        inst::config::ftpGrid = !inst::config::ftpGrid;
+        inst::config::setConfig();
+        this->lastTapIndex = -1;
+        this->drawBrowser(focused);
+    }
+
+    // False when the button means something else, such as Left in the first column.
+    bool ftpPage::moveInGrid(u64 down, bool held) {
+        auto& position = this->grid->position;
+        if (down & HidNpadButton_AnyLeft) return position.MoveColumn(-1);
+        if (down & HidNpadButton_AnyRight) position.MoveColumn(1);
+        else if (down & HidNpadButton_AnyUp) position.MoveRow(-1, !held);
+        else if (down & HidNpadButton_AnyDown) position.MoveRow(1, !held);
+        else return false;
+        return true;
+    }
+
+    CoverGrid::Source ftpPage::gridSource() {
+        const auto pathOf = [this](int index) { return inst::ftp::JoinPath(this->currentPath, this->entries[index].name); };
+        CoverGrid::Source source;
+        source.tile = [this, pathOf](int index) {
+            const std::string path = pathOf(index);
+            const auto id = inst::ftp::IdentifyPackage(path);
+            CoverGrid::Tile tile;
+            tile.key = path;
+            tile.marked = !this->selectedFiles.empty() && this->isSelected(path);
+            if (this->entries[index].isDirectory) tile.label = "Folder";
+            else if (this->queueAddMode && !instPage::canEnqueueTitle(path)) tile.label = "In queue";
+            else if (id.kind == inst::ftp::PackageKind::Update) tile.label = "Update";
+            else if (id.kind == inst::ftp::PackageKind::Dlc) tile.label = "DLC";
+            return tile;
+        };
+        source.cover = [pathOf](int index, std::vector<std::uint8_t>& data) {
+            const auto id = inst::ftp::IdentifyPackage(pathOf(index));
+            return id.baseTitleId != 0 && inst::offline::TryGetIconData(id.baseTitleId, data);
+        };
+        source.name = [this, pathOf](int index) {
+            const std::string path = pathOf(index);
+            std::string name = this->showTitles && !this->entries[index].isDirectory ? this->titleOf(path) : inst::ftp::BaseName(path);
+            // The tags do not fit, and the line above the grid shows them.
+            if (const auto tags = name.find(" ["); tags != std::string::npos && tags > 0) name.erase(tags);
+            return inst::ftp::WrapColumns(name, 13, 6);
+        };
+        return source;
+    }
+
     void ftpPage::start() {
         const inst::ftp::Profile previous = this->profile;
         this->profile = inst::ftp::LoadProfile();
@@ -210,7 +445,6 @@ namespace inst::ui {
         this->clearSearch();
         this->menu->ClearItems();
         this->lastTapIndex = -1;
-        mainApp->LoadLayout(mainApp->ftppage);
         if (this->profile.host.empty()) {
             this->showForm();
             return;
@@ -229,7 +463,10 @@ namespace inst::ui {
             }
         }
         if (this->usingLibrary) {
-            this->openFolder(this->library.root);
+            this->searchReturnPath = this->library.root;
+            this->browserLoaded = true;
+            this->showNewList(NewList::All);
+            this->markCountsStale();
             if (!this->scanStarted) this->startScan(false);
             return;
         }
@@ -291,7 +528,7 @@ namespace inst::ui {
         this->setHeading("FTP connection");
         this->setHints(kFormHints);
         this->setPanelVisible(false);
-        this->menu->SetWidth(1280);
+        this->setSideVisible(false);
         this->rowTemplates.clear(); // The theme may have changed.
         this->menu->ClearItems();
         const auto& d = this->draft;
@@ -309,13 +546,14 @@ namespace inst::ui {
     std::string ftpPage::browserHeading() const {
         std::string state;
         if (this->usingLibrary)
-            state = std::to_string(this->library.files.size()) + " files, " + (this->scan ? "updating" :
+            state = (this->newList == NewList::All ? "" : std::to_string(this->library.files.size()) + " files, ") + (this->scan ? "updating" :
                 (this->scanFailed ? "not updated since " : "updated ") + FormatDate(this->library.syncedAt));
         else if (this->scan)
             state = "scanning, " + std::to_string(std::max<std::size_t>(this->scan->progress.files, this->partial.files.size())) + " files so far";
         else
             state = this->scanFailed ? "scan failed" : "not scanned";
         const std::string selection = this->selectedFiles.empty() ? "" : ", " + std::to_string(this->selectedFiles.size()) + " selected";
+        if (this->newList == NewList::All) return "Games  (" + std::to_string(this->searchTotal) + ", " + state + selection + ")";
         if (!this->inSearch())
             return inst::ftp::Ellipsize(this->currentPath, 40) + "  (" + state + (this->entries.empty() ? ", empty" : "") + selection + ")";
         const std::string name = this->newList == NewList::Games ? "New games" : this->newList == NewList::Updates ? "New updates" :
@@ -328,8 +566,9 @@ namespace inst::ui {
     void ftpPage::drawBrowser(const std::string& selectName) {
         this->view = View::Browser;
         this->setHeading(this->browserHeading());
-        this->setHints(this->queueAddMode ? kQueueHints : kBrowserHints);
-        this->menu->SetWidth(kListWidth);
+        this->setHints(this->browserHints());
+        this->setSideVisible(true);
+        this->syncSide();
         this->detailPath.clear();
         this->setPanelVisible(false);
         this->rowTemplates.clear();
@@ -337,22 +576,34 @@ namespace inst::ui {
         const bool hasParent = this->currentPath != this->topPath();
         if (hasParent) this->addRow("..", "folder-upload.png");
         int selected = 0;
+        const bool covers = this->showsGrid();
         for (std::size_t i = 0; i < this->entries.size(); i++) {
             const auto& entry = this->entries[i];
-            if (entry.isDirectory) {
-                this->addRow(inst::ftp::FitColumns(!this->inSearch() ? entry.name : inst::ftp::BaseName(entry.name), 60), "folder.png");
+            if (covers) {
+                // Needs no rows, which take most of the time of a long list.
+            } else if (entry.isDirectory) {
+
+                this->addRow(inst::ftp::FitColumns(!this->inSearch() ? entry.name : inst::ftp::BaseName(entry.name), kRowColumns), "folder.png");
             } else {
                 const std::string path = inst::ftp::JoinPath(this->currentPath, entry.name);
                 const bool taken = this->queueAddMode && !instPage::canEnqueueTitle(path);
-                std::string text = inst::ftp::FitColumns(this->showTitles ? ftpInstStuff::packageTitle(path) : inst::ftp::BaseName(path), 48);
-                if (taken) text += "  [In queue]";
-                else if (entry.hasSize) text += "  [" + inst::ftp::FormatSize(entry.size) + "]";
-                this->addRow(text, taken ? "title-placeholder.png" : this->isSelected(path) ? "check-box-outline.png" : "checkbox-blank-outline.png");
+                const std::string note = taken ? "  [In queue]" : entry.hasSize ? "  [" + inst::ftp::FormatSize(entry.size) + "]" : "";
+                this->addRow(inst::ftp::FitRow(this->showTitles ? this->titleOf(path) : inst::ftp::BaseName(path), note, kRowColumns),
+ taken ? "title-placeholder.png" : "checkbox-blank-outline.png");
             }
             if (!selectName.empty() && (entry.name == selectName || inst::ftp::BaseName(entry.name) == selectName))
                 selected = static_cast<int>(i) + (hasParent ? 1 : 0);
         }
+        this->grid->position.Reset(covers ? static_cast<int>(this->entries.size()) : 0, selected);
+        this->gridTitle->SetText("");
         if (!this->menu->GetItems().empty()) this->menu->SetSelectedIndex(selected);
+        if (covers ? !this->entries.empty() : !this->menu->GetItems().empty()) return;
+        this->emptyText->SetText(!this->searchQuery.empty() ? "Nothing was found." :
+            this->newList == NewList::Games ? "Every game on the server is installed." :
+            this->newList == NewList::Updates ? "The server has no newer updates\nfor the installed games." :
+            this->newList == NewList::Dlc ? "No DLC on the server is missing\nfor the installed games." :
+            this->newList == NewList::All ? "No games have been found yet." : "This folder has no games.");
+        this->emptyText->SetVisible(true);
     }
 
     void ftpPage::editField(int index) {
@@ -425,7 +676,7 @@ namespace inst::ui {
     }
 
     void ftpPage::activate(int index) {
-        if (index < 0 || index >= static_cast<int>(this->menu->GetItems().size())) return;
+        if (index < 0 || (!this->showsGrid() && index >= static_cast<int>(this->menu->GetItems().size()))) return;
         if (this->view == View::Form) {
             if (index == RowTest) {
                 if (this->validateDraft())
@@ -445,6 +696,11 @@ namespace inst::ui {
             return;
         }
 
+        if (this->view == View::Actions) {
+            if (index < static_cast<int>(this->actions.size())) this->runAction(this->actions[index]);
+            return;
+        }
+
         const inst::ftp::Entry* found = this->entryAt(index);
         if (found == nullptr) {
             if (index == 0 && this->currentPath != this->topPath()) this->openParent();
@@ -456,9 +712,7 @@ namespace inst::ui {
             this->openFolder(inst::ftp::JoinPath(this->currentPath, entry.name));
             return;
         }
-        if (this->queueAddMode && !instPage::canEnqueueTitle(inst::ftp::JoinPath(this->currentPath, entry.name))) return;
-        this->toggleSelection(entry);
-        this->drawBrowser(entry.name);
+        this->startInstall();
     }
 
     // Null for the ".." row and when nothing is listed.
@@ -480,50 +734,69 @@ namespace inst::ui {
             this->selectedFiles.push_back({path, entry.hasSize, entry.size, entry.modified});
     }
 
-    void ftpPage::showOptions() {
-        const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
-        const inst::ftp::Entry entry = found != nullptr ? *found : inst::ftp::Entry{};
-        const bool isFile = found != nullptr && !entry.isDirectory;
-        std::string text = "Selected files: " + std::to_string(this->selectedFiles.size());
-        if (isFile)
-            text = WrapText(entry.name) + "\n\nSize: " + (entry.hasSize ? inst::ftp::FormatSize(entry.size) : "Unknown") + "\n" + text;
+    // Updates what depends on the selection. The rows themselves stay as they are.
+    void ftpPage::showSelection() {
+        this->setHeading(this->browserHeading());
+        this->setHints(this->browserHints());
+    }
 
-        enum class Choice { Queue, SelectAll, Clear, Test, Names };
-        std::vector<Choice> choices;
-        std::vector<std::string> labels;
-        const auto add = [&](Choice choice, const std::string& label) { choices.push_back(choice); labels.push_back(label); };
-        const auto selectable = [&](const inst::ftp::Entry& item) {
-            const std::string path = inst::ftp::JoinPath(this->currentPath, item.name);
-            return !item.isDirectory && !this->isSelected(path) && (!this->queueAddMode || instPage::canEnqueueTitle(path));
+    std::string ftpPage::browserHints() const {
+        const auto count = this->selectedFiles.size();
+        const std::string files = count < 2 ? "" : " " + std::to_string(count) + " files";
+        const bool folders = count == 0 && !this->inSearch();
+        return std::string("\uE0E0 ") + (folders ? "Open" : (this->queueAddMode ? "Add" : "Install") + files) +
+            "    \uE0E3 Select    \uE0EF Search    \uE0E2 More    \uE0E6/\uE0E7 Page    " +
+            (this->inSearch() ? std::string("\uE0F0 ") + (this->showsGrid() ? "List" : "Covers") + "    " : "") + "\uE0ED Left menu    \uE0E1 " +
+            (!this->searchQuery.empty() ? "Back" : this->queueAddMode ? "Queue" : this->newList == NewList::All ? "Exit" : "Back");
+    }
+
+    void ftpPage::showActions() {
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
+        const bool isFile = found != nullptr && !found->isDirectory;
+        const bool canTest = isFile && found->hasSize && !this->queueAddMode;
+        this->actionsReturnName = found != nullptr ? found->name : "";
+        this->view = View::Actions;
+        this->setHeading("More");
+        this->setHints("\uE0E0 Select    \uE0E1 Back");
+        this->setPanelVisible(false);
+        this->setSideVisible(false);
+        this->menu->ClearItems();
+        this->actions.clear();
+        const auto add = [this](Action action, const std::string& text, const std::string& icon) {
+            this->actions.push_back(action);
+            this->addRow(text, icon);
         };
-        const auto waiting = this->queueAddMode ? 0 : this->savedQueue().size();
-        if (waiting != 0) add(Choice::Queue, "Waiting files: " + std::to_string(waiting));
-        if (std::any_of(this->entries.begin(), this->entries.end(), selectable))
-            add(Choice::SelectAll, "Select all");
-        if (!this->selectedFiles.empty()) add(Choice::Clear, "Clear selection");
-        if (isFile && entry.hasSize && !this->queueAddMode) add(Choice::Test, "Test read");
-        add(Choice::Names, this->showTitles ? "File names" : "Titles");
-        labels.push_back("Close");
-        const int answer = mainApp->CreateShowDialog(isFile ? "FTP file" : "FTP folder", text, labels, true);
-        if (answer < 0 || answer >= static_cast<int>(choices.size())) return;
+        if (std::any_of(this->entries.begin(), this->entries.end(), [](const auto& entry) { return !entry.isDirectory; }))
+            add(Action::SelectAll, "Select all files shown", "check-box-outline.png");
+        if (!this->selectedFiles.empty()) add(Action::Clear, "Clear selection (" + std::to_string(this->selectedFiles.size()) + ")", "checkbox-blank-outline.png");
+        add(Action::Names, this->showTitles ? "Show file names" : "Show game titles", "folder.png");
+        // The connection and the list must not change during an installation.
+        if (!this->queueAddMode) {
+            add(Action::Rescan, this->scan ? "Scan progress" : "Scan the server again", "save-data-cloud.png");
+            add(Action::Connection, "FTP connection", "settings.png");
+        }
+        if (canTest) add(Action::TestRead, "Test reading: " + inst::ftp::FitColumns(inst::ftp::BaseName(this->actionsReturnName), 50), "wrench.png");
+        this->menu->SetSelectedIndex(0);
+    }
 
-        if (choices[answer] == Choice::Queue) {
-            this->offerQueue();
-            return;
+    void ftpPage::runAction(Action action) {
+        const std::string name = this->actionsReturnName;
+        if (action == Action::Clear) this->selectedFiles.clear();
+        if (action == Action::Names) this->showTitles = !this->showTitles;
+        if (action == Action::SelectAll) {
+            for (const auto& entry : this->entries) {
+                const std::string path = inst::ftp::JoinPath(this->currentPath, entry.name);
+                if (!entry.isDirectory && !this->isSelected(path) && (!this->queueAddMode || instPage::canEnqueueTitle(path))) this->toggleSelection(entry);
+            }
         }
-        if (choices[answer] == Choice::Test) {
-            this->startOperation(Task::TestFile, this->profile, inst::ftp::JoinPath(this->currentPath, entry.name), "Testing " + entry.name + "...", entry.size);
-            return;
+        this->drawBrowser(name);
+        if (action == Action::Rescan) this->askScan();
+        else if (action == Action::Connection) this->showForm();
+        else if (action == Action::TestRead) {
+            const inst::ftp::Entry* entry = this->entryAt(this->focusedIndex());
+            if (entry != nullptr && !entry->isDirectory)
+                this->startOperation(Task::TestFile, this->profile, inst::ftp::JoinPath(this->currentPath, entry->name), "Testing " + entry->name + "...", entry->size);
         }
-        if (choices[answer] == Choice::Names) {
-            this->showTitles = !this->showTitles;
-        } else if (choices[answer] == Choice::Clear) {
-            this->selectedFiles.clear();
-        } else {
-            for (const auto& item : this->entries)
-                if (selectable(item)) this->toggleSelection(item);
-        }
-        this->drawBrowser(entry.name);
     }
 
     // All files that can be installed: the saved list or, without one, what has
@@ -565,11 +838,12 @@ namespace inst::ui {
             text, {"Install", "Later", "Clear queue"}, false);
         if (answer == 0) this->runInstall(files);
         else if (answer == 2) inst::ftp::SaveQueue({});
+        this->markCountsStale();
     }
 
     // Installs the selected files, or the focused one when none is selected.
     void ftpPage::startInstall() {
-        const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
         std::vector<inst::ftp::LibraryFile> files = this->selectedFiles;
         if (files.empty() && found != nullptr && !found->isDirectory)
             files.push_back({inst::ftp::JoinPath(this->currentPath, found->name), found->hasSize, found->size, found->modified});
@@ -601,7 +875,7 @@ namespace inst::ui {
             ShowMessage("main.net.title"_lang, "main.net.desc"_lang);
             return;
         }
-        const inst::ftp::Entry* found = this->entryAt(this->menu->GetSelectedIndex());
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
         const std::string focused = found != nullptr ? found->name : "";
         const auto available = this->knownFiles();
 
@@ -610,18 +884,18 @@ namespace inst::ui {
         const bool resumeManual = this->scanManual;
         if (resumeScan) this->stopScan();
 
-        // What was not installed stays selected, so that it can be tried again.
-        const auto installed = ftpInstStuff::installFromFtp(this->profile, files, available);
-        this->selectedFiles.erase(std::remove_if(this->selectedFiles.begin(), this->selectedFiles.end(), [&](const auto& file) {
-            return std::find(installed.begin(), installed.end(), file.path) != installed.end();
-        }), this->selectedFiles.end());
+        // The queue keeps what was not installed. If it stayed selected here as well,
+        // A on another game would install it too.
+        ftpInstStuff::installFromFtp(this->profile, files, available);
+        this->selectedFiles.clear();
+        this->markCountsStale();
         if (this->newList != NewList::None) this->refreshSearch(focused);
         else this->drawBrowser(focused);
         if (resumeScan) this->startScan(resumeManual);
     }
 
     void ftpPage::beginQueueAddMode() {
-        this->queueSavedPlace = {this->currentPath, this->searchQuery, this->newList, this->searchReturnPath, this->selectedFiles, this->entries};
+        this->queueSavedPlace = {this->currentPath, this->searchQuery, this->newList, this->searchReturnList, this->searchReturnPath, this->selectedFiles, this->entries};
         this->selectedFiles.clear();
         this->queueAddMode = true;
         this->touchTapActive = false;
@@ -639,9 +913,11 @@ namespace inst::ui {
         this->bottomHintTouch = {};
         const Place place = std::move(this->queueSavedPlace);
         this->selectedFiles = place.selection;
+        this->markCountsStale();
         // Folders can only be changed in the saved list; see openFolder.
         if (!place.query.empty() || place.list != NewList::None) {
             this->searchReturnPath = place.returnPath;
+            this->searchReturnList = place.returnList;
             this->searchQuery = place.query;
             this->newList = place.list;
             this->refreshSearch();
@@ -663,8 +939,10 @@ namespace inst::ui {
         this->showSearch(query);
     }
 
-    // Remembers the folder to return to.
+    // Remembers the list or folder to return to.
     void ftpPage::enterSearch() {
+        if (!this->searchQuery.empty()) return;
+        this->searchReturnList = this->newList;
         if (this->inSearch()) return;
         this->searchReturnPath = this->currentPath;
         this->searchReturnEntries = this->usingLibrary ? std::vector<inst::ftp::Entry>{} : this->entries;
@@ -684,28 +962,20 @@ namespace inst::ui {
         return inst::ftp::FindMissing(this->knownFiles(), installed, static_cast<std::int64_t>(std::time(nullptr)));
     }
 
-    void ftpPage::askNewList() {
-        this->keepPartial();
-        const auto missing = this->findMissing();
-        const auto label = [](const std::string& name, std::size_t count) { return name + " (" + std::to_string(count) + ")"; };
-        std::string text = "Games that are not on this console, and newer updates\nand missing DLC for the games that are.";
-        if (!this->usingLibrary) text += "\n\nThe server has not been scanned completely yet,\nso more may be found later.";
-        const int answer = mainApp->CreateShowDialog("New on the server", text,
-            {label("Games", missing.games.size()), label("Updates", missing.updates.size()), label("DLC", missing.dlc.size()), "Close"}, true);
-        if (answer < 0 || answer > 2) return;
-        if ((answer == 0 ? missing.games : answer == 1 ? missing.updates : missing.dlc).empty()) {
-            ShowMessage("New on the server", answer == 0 ? "Every game on the server is installed." :
-                answer == 1 ? "The server has no newer updates for the installed games." : "No DLC is missing for the installed games.");
-            return;
-        }
-        this->enterSearch();
-        this->showNewList(answer == 0 ? NewList::Games : answer == 1 ? NewList::Updates : NewList::Dlc);
-    }
-
     void ftpPage::showNewList(NewList list, const std::string& selectName) {
-        auto missing = this->findMissing();
-        auto& files = list == NewList::Games ? missing.games : list == NewList::Updates ? missing.updates : missing.dlc;
-        if (list != NewList::Games) {
+#ifdef DEV_REMOTE
+        const auto started = std::chrono::steady_clock::now();
+#endif
+        std::vector<inst::ftp::LibraryFile> files;
+        if (list == NewList::All) {
+            files = inst::ftp::FindGames(this->knownFiles());
+            if (this->showTitles) inst::ftp::SortByTitle(files, [this](const std::string& path) { return this->titleOf(path); });
+            else inst::ftp::SortByTitle(files, inst::ftp::BaseName);
+        } else {
+            if (this->countsStale) this->refreshCounts();
+            files = (list == NewList::Games ? missing.games : list == NewList::Updates ? missing.updates : missing.dlc);
+        }
+        if (list == NewList::Updates || list == NewList::Dlc) {
             // By game, because the title of a DLC may not contain it.
             std::vector<std::pair<std::string, inst::ftp::LibraryFile>> sorted;
             for (auto& file : files) {
@@ -725,7 +995,7 @@ namespace inst::ui {
         const std::size_t nameStart = this->currentPath == "/" ? 1 : this->currentPath.size() + 1;
         this->entries.clear();
         for (const auto& file : files) {
-            if (this->entries.size() == kMaxSearchResults) break;
+            if (list != NewList::All && this->entries.size() == kMaxSearchResults) break;
             inst::ftp::Entry entry;
             entry.name = file.path.substr(std::min(nameStart, file.path.size()));
             entry.hasSize = file.hasSize;
@@ -734,6 +1004,9 @@ namespace inst::ui {
             this->entries.push_back(std::move(entry));
         }
         this->drawBrowser(selectName);
+#ifdef DEV_REMOTE
+        inst::dev::Log("Showing a list of %d took %d ms", static_cast<int>(this->entries.size()), static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
+#endif
     }
 
     void ftpPage::showSearch(const std::string& query, const std::string& selectName) {
@@ -769,14 +1042,8 @@ namespace inst::ui {
     }
 
     void ftpPage::leaveSearch() {
-        if (this->usingLibrary) {
-            this->openFolder(this->searchReturnPath);
-            return;
-        }
-        this->clearSearch();
-        this->currentPath = this->searchReturnPath;
-        this->entries = this->searchReturnEntries; // Kept: a queue may return to the search.
-        this->drawBrowser("");
+        if (this->searchReturnList != NewList::None) this->showNewList(this->searchReturnList);
+        else this->openFiles();
     }
 
     void ftpPage::setPanelVisible(bool visible) {
@@ -788,14 +1055,21 @@ namespace inst::ui {
     // Runs once per frame. Waits until the focus rests, so that scrolling does
     // not read a cover from the SD card for every row.
     void ftpPage::updatePanel() {
-        const inst::ftp::Entry* entry = this->view == View::Browser && !this->operation && !this->menu->GetItems().empty()
-            ? this->entryAt(this->menu->GetSelectedIndex()) : nullptr;
+        const inst::ftp::Entry* entry = this->view == View::Browser && !this->operation
+            ? this->entryAt(this->focusedIndex()) : nullptr;
         const std::string path = entry != nullptr && !entry->isDirectory ? inst::ftp::JoinPath(this->currentPath, entry->name) : "";
         const auto now = std::chrono::steady_clock::now();
         if (path != this->detailPath) {
             this->detailPath = path;
             this->detailSince = now;
             this->setPanelVisible(false);
+            if (!this->showsGrid()) return;
+        }
+        if (this->showsGrid()) {
+            if (path.empty() || this->detailShown) return;
+            this->detailShown = true;
+            this->gridTitle->SetText(inst::ftp::FitRow(this->showTitles ? this->titleOf(path) : inst::ftp::BaseName(path),
+                entry->hasSize ? "  [" + inst::ftp::FormatSize(entry->size) + "]" : "", 82));
             return;
         }
         if (path.empty() || this->detailShown || now - this->detailSince < std::chrono::milliseconds(120)) return;
@@ -814,10 +1088,10 @@ namespace inst::ui {
 
         const std::string title = ftpInstStuff::packageTitle(path);
         const std::string name = inst::ftp::BaseName(path);
-        std::string text = title != name ? inst::ftp::WrapColumns(title, 30, 3) + "\n" : "";
-        text += inst::ftp::WrapColumns(name, 30, 3);
+        std::string text = title != name ? inst::ftp::WrapColumns(title, 24, 3) + "\n" : "";
+        text += inst::ftp::WrapColumns(name, 24, 4);
         if (entry->hasSize) text += "\nSize: " + inst::ftp::FormatSize(entry->size);
-        if (this->inSearch()) text += "\n" + inst::ftp::WrapColumns("Folder: " + inst::ftp::ParentPath(path), 30, 2);
+        if (this->inSearch()) text += "\n" + inst::ftp::WrapColumns("Folder: " + inst::ftp::ParentPath(path), 24, 2);
         this->detailText->SetText(text);
         this->setPanelVisible(true);
     }
@@ -946,7 +1220,15 @@ namespace inst::ui {
         if (this->scan && !this->usingLibrary && std::chrono::steady_clock::now() - this->partialSavedAt > std::chrono::seconds(60)) {
             this->keepPartial();
             this->savePartial();
+            this->markCountsStale();
         }
+        // Without Wi-Fi at the start, or after using another source.
+        if (!this->scan && !this->scanStarted && !this->queueAddMode && this->browserLoaded &&
+            std::chrono::steady_clock::now() - this->scanTriedAt > std::chrono::seconds(10)) {
+            this->scanTriedAt = std::chrono::steady_clock::now();
+            this->startScan(false);
+        }
+        if (this->countsStale && ++this->countsDelay > 3) this->refreshCounts();
         this->setHeading(this->browserHeading());
     }
 
@@ -1000,6 +1282,9 @@ namespace inst::ui {
         }
         this->operation = std::move(next);
         this->menu->SetVisible(false);
+        this->grid->SetVisible(false);
+        this->gridTitle->SetVisible(false);
+        this->emptyText->SetVisible(false);
         this->setHeading(heading);
         this->setHints(kBusyHints);
     }
@@ -1078,6 +1363,7 @@ namespace inst::ui {
         this->entries = std::move(listed);
         this->browserLoaded = true;
         this->drawBrowser(selectName);
+        this->markCountsStale();
         if (!this->scanStarted) this->startScan(false);
     }
 
@@ -1097,7 +1383,7 @@ namespace inst::ui {
             return;
         }
         const bool firstSync = !this->usingLibrary;
-        const inst::ftp::Entry* found = this->menu->GetItems().empty() ? nullptr : this->entryAt(this->menu->GetSelectedIndex());
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
         const std::string focused = found != nullptr ? found->name : "";
         const auto changes = inst::ftp::CompareLibraries(this->library, finished.library);
         this->library = std::move(finished.library);
@@ -1113,6 +1399,7 @@ namespace inst::ui {
             return std::none_of(this->library.files.begin(), this->library.files.end(), [&](const auto& file) { return file.path == selected.path; });
         }), this->selectedFiles.end());
 
+        this->markCountsStale();
         // Keep the place on screen; do not even redraw when nothing has changed.
         if (firstSync || changes.added + changes.removed + changes.changed > 0) {
             this->lastTapIndex = -1;
@@ -1137,7 +1424,6 @@ namespace inst::ui {
 
     void ftpPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
         (void)Up;
-        (void)Held;
         // Nested when files are added to the queue of a running installation.
         struct Scope {
             bool& flag;
@@ -1171,7 +1457,9 @@ namespace inst::ui {
         if (!Pos.IsEmpty()) {
             if (!this->touchTapActive) {
                 this->touchTapActive = true;
-                this->touchTapMoved = Pos.Y < 136 || Pos.Y >= 636 || (this->view == View::Browser && Pos.X >= kListWidth);
+                this->touchTapMoved = Pos.Y < 136 || (this->showsGrid() ? Pos.X >= kSideWidth && this->grid->TileAt(Pos.X, Pos.Y) < 0 :
+                    Pos.Y >= 636 || (this->view == View::Browser && Pos.X >= kSideWidth + kListWidth));
+                if (this->sideActive && Pos.X >= kSideWidth) this->focusSide(false);
                 this->touchTapStartX = Pos.X;
                 this->touchTapStartY = Pos.Y;
             } else if (std::abs(Pos.X - this->touchTapStartX) > 12 || std::abs(Pos.Y - this->touchTapStartY) > 12) {
@@ -1179,8 +1467,17 @@ namespace inst::ui {
             }
         } else if (this->touchTapActive) {
             this->touchTapActive = false;
+            const bool onSide = this->view == View::Browser && this->touchTapStartX < kSideWidth;
+            if (onSide) {
+                this->lastTapIndex = -1;
+                const int index = this->side->GetSelectedIndex();
+                if (this->touchTapMoved || this->touchTapStartY >= 136 + SideCount * kSideRowHeight) this->syncSide();
+                else this->openSide(index);
+                return;
+            }
             if (!this->touchTapMoved) {
-                const int index = this->menu->GetSelectedIndex();
+                if (this->showsGrid()) this->grid->position.Select(this->grid->TileAt(this->touchTapStartX, this->touchTapStartY));
+                const int index = this->focusedIndex();
                 const auto now = std::chrono::steady_clock::now();
                 doubleTap = this->lastTapIndex == index && now - this->lastTapTime <= std::chrono::milliseconds(350);
                 this->lastTapIndex = doubleTap ? -1 : index;
@@ -1188,50 +1485,60 @@ namespace inst::ui {
             }
         }
 
-        if ((Down & HidNpadButton_B) && this->view == View::Browser && this->inSearch()) {
-            this->leaveSearch();
+        if (this->view == View::Browser && this->sideActive) {
+            if (Down & (HidNpadButton_A | HidNpadButton_AnyRight)) this->openSide(this->side->GetSelectedIndex());
+            else if (Down & HidNpadButton_B) this->focusSide(false);
             return;
         }
-        if (this->queueAddMode) {
-            if (Down & HidNpadButton_B) {
-                instPage::showQueue();
-                return;
-            }
-            // The connection and the list must not change during an installation.
-            Down &= ~(HidNpadButton_X | HidNpadButton_Y);
+        if (this->showsGrid()) {
+            const u64 again = this->gridRepeat.Update(Down, Held, std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count());
+            if (this->moveInGrid(Down) || this->moveInGrid(again, true)) return;
         }
-        if ((Down & HidNpadButton_ZL) && this->view == View::Browser) {
-            this->askNewList();
+        if (this->view == View::Browser && (Down & HidNpadButton_AnyLeft)) {
+            this->focusSide(true);
             return;
         }
-        if ((Down & HidNpadButton_ZR) && this->view == View::Browser) {
-            this->startSearch();
+        if (this->view == View::Actions && (Down & (HidNpadButton_B | HidNpadButton_X))) {
+            this->drawBrowser(this->actionsReturnName);
+            return;
+        }
+        if ((Down & (HidNpadButton_ZL | HidNpadButton_ZR)) && this->view == View::Browser) {
+            if (this->showsGrid()) this->grid->position.MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
+            else this->menu->MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
+            return;
+        }
+        if ((Down & HidNpadButton_Minus) && this->view == View::Browser && this->inSearch()) {
+            this->toggleGrid();
             return;
         }
         if (Down & HidNpadButton_B) {
             if (this->view == View::Form && this->browserLoaded) this->drawBrowser("");
-            else if (this->view == View::Browser && this->currentPath != this->topPath() && this->currentPath != this->profile.path) this->openParent();
+            else if (this->view == View::Browser) this->goBack();
             else mainApp->LoadLayout(mainApp->mainPage);
             return;
         }
         if (Down & HidNpadButton_Y) {
             if (this->view == View::Form) this->clearField(this->menu->GetSelectedIndex());
-            else this->askScan();
+            else if (this->view == View::Browser) {
+                const inst::ftp::Entry* entry = this->entryAt(this->focusedIndex());
+                if (entry != nullptr && !entry->isDirectory &&
+                    (!this->queueAddMode || instPage::canEnqueueTitle(inst::ftp::JoinPath(this->currentPath, entry->name)))) {
+                    this->toggleSelection(*entry);
+                    this->showSelection();
+                }
+            }
             return;
         }
         if ((Down & HidNpadButton_X) && this->view == View::Browser) {
-            this->showForm();
+            this->showActions();
             return;
         }
         if ((Down & HidNpadButton_Plus) && this->view == View::Browser) {
-            this->startInstall();
-            return;
-        }
-        if ((Down & HidNpadButton_Minus) && this->view == View::Browser) {
-            this->showOptions();
+            this->startSearch();
             return;
         }
         if ((Down & HidNpadButton_A) || doubleTap)
-            this->activate(this->menu->GetSelectedIndex());
+            this->activate(this->focusedIndex());
     }
 }

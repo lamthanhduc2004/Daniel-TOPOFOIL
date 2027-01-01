@@ -71,7 +71,7 @@
         "alt_name": "谷歌網盤文件",
         "source_string": " 從谷歌網盤"
       },
-      "top_info": "選擇您要安裝的文件，然後按下  號",
+      "top_info": "選擇您要安裝的文件，然後按下  號",
       "top_info1": "等待連接中... 您的Switch主機IP是: ",
       "failed": "遠程安裝失敗！",
       "transfer_interput": "傳輸過程中產生了一個錯誤，請您檢查網路連接是否正常！",
@@ -81,7 +81,7 @@
     },
     "remote": {
       "loading": "正在載入 Remote 清單...",
-      "top_info": "選擇要從 Remote 安裝的檔案，然後按下  鍵開始安裝！",
+      "top_info": "選擇要從 Remote 安裝的檔案，然後按下  鍵開始安裝！",
       "failed": "載入 Remote 失敗",
       "unreachable": "無法連線到 Remote。",
       "encrypted_unsupported": "不支援加密的 Remote 回應。請在 Remote 設定中停用「加密 Remote」。",
@@ -142,9 +142,9 @@
     "sd": {
       "help": {
         "title": "幫助",
-        "desc": "複製您的 NSP, NSZ, XCI, XCZ 文件到SD卡, \n選擇想要安裝的文件，然後按  安裝！"
+        "desc": "複製您的 NSP, NSZ, XCI, XCZ 文件到SD卡, \n選擇想要安裝的文件，然後按  安裝！"
       },
-      "top_info": "選擇想要安裝的文件，然後按  安裝！",
+      "top_info": "選擇想要安裝的文件，然後按  安裝！",
       "source_string": " 從SD卡",
       "delete_info": " 安裝完成！要將原文件從SD卡刪除嗎？",
       "delete_info_multi": " 所有文件已安裝！要把所有原文件從SD卡刪除嗎？",
@@ -154,9 +154,9 @@
     "hdd": {
       "help": {
         "title": "幫助",
-        "desc": "連接 USB SSD 或硬碟，瀏覽並選取 NSP、NSZ、XCI 或 XCZ 檔案，然後按下  鍵開始安裝。"
+        "desc": "連接 USB SSD 或硬碟，瀏覽並選取 NSP、NSZ、XCI 或 XCZ 檔案，然後按下  鍵開始安裝。"
       },
-      "top_info": "選擇要安裝的檔案，然後按下  鍵開始安裝！",
+      "top_info": "選擇要安裝的檔案，然後按下  鍵開始安裝！",
       "source_string": " 來自 USB 裝置",
       "delete_info": " 安裝完成！是否從 USB 裝置中刪除此檔案？",
       "delete_info_multi": " 個檔案已成功安裝！是否從 USB 裝置中刪除這些檔案？",
@@ -171,7 +171,7 @@
         "desc": "文件可以通過NS-USBloader遠程安裝。\n也可以選擇輸入URL地址安裝。\n如果您的遠程工具對某種文件格式不支援，您可以嘗試修改文件的擴展名再選擇它，安裝的時候 CYBER-TOPOFOIL 並不在意擴展名！\n如果還是搞不懂，那就使用SD卡安裝方式吧！"
       },
       "top_info": "USB連接成功! 正在接收文件列表...",
-      "top_info2": "選擇您想通過USB安裝的文件, 然後按  安裝",
+      "top_info2": "選擇您想通過USB安裝的文件, 然後按  安裝",
       "error": "USB傳輸超時...",
       "source_string": " 通過USB",
       "buttons": " (按住) 幫助  (按住) 取消",

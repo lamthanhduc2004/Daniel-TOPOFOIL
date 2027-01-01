@@ -18,7 +18,9 @@ namespace inst::ui {
     namespace {
         enum MenuRow { RowLocation, RowUpdate, RowDlc, RowExtras, RowReinstall, RowInstall };
         constexpr std::size_t kRows = 8;
-        constexpr int kMenuX = 850;
+        constexpr int kMenuX = 780;
+        constexpr int kMenuY = 96;
+        constexpr int kMenuRowHeight = 72;
         const char* const kYes = "Yes";
         const char* const kNo = "No";
 
@@ -107,12 +109,15 @@ namespace inst::ui {
         this->Add(this->cover);
         for (std::size_t i = 0; i < kRows; i++) {
             const int y = 318 + static_cast<int>(i) * 38;
-            this->rows.push_back({text(20, y, 20), text(560, y, 20), text(650, y, 20)});
+            this->rows.push_back({text(20, y, 20), text(510, y, 20), text(600, y, 20)});
         }
-        this->menu = inst::theme::Menu::New(kMenuX, 96, 1280 - kMenuX, COLOR("#FFFFFF00"), 72, 6, 24);
+        this->installButton = pu::ui::elm::Rectangle::New(kMenuX, kMenuY, 1280 - kMenuX, kMenuRowHeight, COLOR("#2FD0BD33"));
+        this->Add(this->installButton);
+        this->menu = inst::theme::Menu::New(kMenuX, kMenuY, 1280 - kMenuX, COLOR("#FFFFFF00"), kMenuRowHeight, RowInstall + 1, 24);
         this->menu->SetOnFocusColor(inst::theme::Color("highlight", inst::config::oledMode ? COLOR("#FFFFFF33") : COLOR("#00000033")));
         this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#FFFFFF66")));
         this->Add(this->menu);
+        for (int i = 0; i <= RowInstall; i++) this->values.push_back(text(0, kMenuY + i * kMenuRowHeight + 23, 24));
 
         if (R_SUCCEEDED(ncmInitialize())) {
             this->freeSpace[0] = FreeSpace(NcmStorageId_SdCard);
@@ -121,7 +126,7 @@ namespace inst::ui {
         }
         const auto selected = static_cast<std::size_t>(std::count_if(this->items.begin(), this->items.end(), [](const auto& item) { return item.selected; }));
         const auto& first = this->items.front();
-        this->title->SetText(selected == 1 ? inst::ftp::WrapColumns(ftpInstStuff::packageTitle(first.file.path), 40, 2)
+        this->title->SetText(selected == 1 ? inst::ftp::WrapColumns(ftpInstStuff::packageTitle(first.file.path), 36, 2)
             : std::to_string(selected) + " selected files");
         std::vector<std::uint8_t> data;
         if (first.id.baseTitleId != 0 && inst::offline::TryGetIconData(first.id.baseTitleId, data) && !data.empty()) {
@@ -163,35 +168,48 @@ namespace inst::ui {
         });
     }
 
-    void ftpInstallPage::draw(int selectedIndex)
+    void ftpInstallPage::draw(int selectedRow)
     {
-        const auto choice = [&](const std::string& name, inst::ftp::PackageKind kind, bool on) {
+        struct Line { int row; std::string name, value; bool on; };
+        std::vector<Line> lines;
+        const auto choice = [&](int row, const std::string& name, inst::ftp::PackageKind kind, bool on) {
             const auto total = this->optional(kind, false), missing = this->optional(kind, true);
-            if (total == 0) return name + ": none found";
-            if (missing == 0) return name + ": already installed";
-            return name + ": " + (on ? kYes : kNo) + (missing > 1 ? " (" + std::to_string(missing) + ")" : "");
+            const std::string several = missing > 1 ? " (" + std::to_string(missing) + ")" : "";
+            lines.push_back({row, name, total == 0 ? "None found" : missing == 0 ? "Installed" : (on ? kYes : kNo) + several, missing != 0 && on});
         };
         std::size_t count = 0;
         const auto size = this->includedSize(count);
         const auto space = this->freeSpace[inst::config::ftpInstallToNand ? 1 : 0];
         const bool update = inst::config::ftpXciUpdate, dlc = inst::config::ftpXciDlc;
         const bool cartridge = this->hasCartridge();
-        const std::string labels[] = {
-            std::string("Install to: ") + (inst::config::ftpInstallToNand ? "System memory" : "microSD card"),
-            choice("Latest update", inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate),
-            choice("All DLC", inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc),
-            std::string("Inside XCI: ") + (!cartridge ? "no XCI file" : update && dlc ? "update and DLC" : update ? "update only" : dlc ? "DLC only" : "game only"),
-            std::string("Reinstall: ") + (std::none_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; }) ? "nothing installed" : this->reinstall ? kYes : kNo),
-            count == 0 ? "Nothing to install" : count == 1 ? "Install" : "Install " + std::to_string(count) + " files",
-        };
+        lines.push_back({RowLocation, "Location", inst::config::ftpInstallToNand ? "System memory" : "microSD card", true});
+        choice(RowUpdate, "Latest update", inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate);
+        choice(RowDlc, "All DLC", inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc);
+        // Rows without any effect would only distract.
+        if (cartridge) lines.push_back({RowExtras, "Inside XCI", update && dlc ? "Update and DLC" : update ? "Update only" : dlc ? "DLC only" : "Game only", update || dlc});
+        if (std::any_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; }))
+            lines.push_back({RowReinstall, "Reinstall", this->reinstall ? kYes : kNo, this->reinstall});
+        lines.push_back({RowInstall, count == 0 ? "Nothing to install" : count == 1 ? "Install" : "Install " + std::to_string(count) + " files", "", true});
         this->menu->ClearItems();
-        for (int i = 0; i <= RowInstall; i++) {
-            auto row = pu::ui::elm::MenuItem::New(labels[i]);
+        this->shown.clear();
+        int selected = static_cast<int>(lines.size()) - 1;
+        for (auto& value : this->values) value->SetVisible(false);
+        for (std::size_t i = 0; i < lines.size(); i++) {
+            const int id = lines[i].row;
+            if (id == selectedRow) selected = static_cast<int>(i);
+            this->shown.push_back(id);
+            auto row = pu::ui::elm::MenuItem::New(lines[i].name);
             row->SetColor(COLOR("#FFFFFFFF"));
-            row->AddOnClick([this, i] { this->pressed = i; });
+            row->AddOnClick([this, id] { this->pressed = id; });
             this->menu->AddItem(row);
+            auto& value = this->values[i];
+            value->SetColor(lines[i].on ? COLOR("#8FB0FFFF") : COLOR("#A8A8B8FF"));
+            value->SetText(lines[i].value);
+            value->SetX(1280 - 24 - value->GetTextWidth());
+            value->SetVisible(!lines[i].value.empty());
         }
-        this->menu->SetSelectedIndex(selectedIndex);
+        this->installButton->SetY(kMenuY + (static_cast<int>(lines.size()) - 1) * kMenuRowHeight);
+        this->menu->SetSelectedIndex(selected);
 
         this->summary->SetText((cartridge && !(update && dlc) ? "To download: up to " : "To download: ") + inst::ftp::FormatSize(size) + "\nFree space: " +
             (space < 0 ? "unknown" : inst::ftp::FormatSize(static_cast<std::uint64_t>(space))));
@@ -221,7 +239,7 @@ namespace inst::ui {
                 if (start != std::string::npos) name = "   " + name.substr(start);
                 break;
             }
-            row.name->SetText(inst::ftp::FitColumns(name, 44));
+            row.name->SetText(inst::ftp::FitColumns(name, 40));
             row.kind->SetText(KindName(item));
             row.state->SetText(item.installed && !included ? "Installed" : !included ? "Skipped" : item.file.hasSize ? inst::ftp::FormatSize(item.file.size) : "Unknown size");
         }
@@ -229,7 +247,7 @@ namespace inst::ui {
         this->pages->SetVisible(more);
         if (more) this->pages->SetText(std::to_string(this->firstRow + 1) + "-" + std::to_string(std::min(this->firstRow + kRows, this->items.size())) +
             " of " + std::to_string(this->items.size()));
-        this->hints->SetText(std::string("\uE0E0 Change/Select    \uE0EF Install    ") + (more ? "\uE0E4/\uE0E5 Page    " : "") + "\uE0E1 Back");
+        this->hints->SetText(std::string("\uE0E0 Select    ") + (more ? "\uE0E4/\uE0E5 Page    " : "") + "\uE0E1 Back");
     }
 
     void ftpInstallPage::activate(int index)
@@ -260,8 +278,10 @@ namespace inst::ui {
     {
         inst::util::playNavigationClickIfNeeded(Down);
         if (Down & HidNpadButton_B) this->canceled = true;
-        else if (Down & HidNpadButton_Plus) this->pressed = RowInstall;
-        else if ((Down & (HidNpadButton_Left | HidNpadButton_Right)) && this->menu->GetSelectedIndex() != RowInstall) this->pressed = this->menu->GetSelectedIndex();
+        else if (Down & (HidNpadButton_Left | HidNpadButton_Right)) {
+            const int row = this->shown[this->menu->GetSelectedIndex()];
+            if (row != RowInstall) this->pressed = row;
+        }
         else if ((Down & HidNpadButton_L) && this->firstRow > 0) {
             this->firstRow -= kRows;
             this->drawRows();

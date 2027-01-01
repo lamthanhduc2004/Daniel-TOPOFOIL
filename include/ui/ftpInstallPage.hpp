@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 #include <pu/Plutonium>
+#include "util/theme.hpp"
 #include "util/ftp_bundle.hpp"
 
 namespace inst::ui {
@@ -26,8 +27,11 @@ namespace inst::ui {
             bool reinstall = false;
             bool canceled = false;
             bool confirmed = false;
-            int pressed = -1; // Menu row, handled outside the menu's own callback.
-            pu::ui::elm::Menu::Ref menu;
+            int pressed = -1; // What was chosen, handled outside the menu's own callback.
+            std::vector<int> shown; // Meaning of each menu row.
+            inst::theme::Menu::Ref menu;
+            pu::ui::elm::Rectangle::Ref installButton;
+            std::vector<pu::ui::elm::TextBlock::Ref> values; // At the right of the menu rows.
             pu::ui::elm::Image::Ref cover;
             pu::ui::elm::TextBlock::Ref heading, title, summary, warning, pages, hints;
             std::vector<Row> rows;
@@ -36,7 +40,7 @@ namespace inst::ui {
             inst::ftp::BundleOptions options() const;
             bool hasCartridge() const;
             void activate(int index);
-            void draw(int selectedIndex);
+            void draw(int selectedRow);
             void drawRows();
             std::uint64_t includedSize(std::size_t& count) const;
             std::size_t optional(inst::ftp::PackageKind kind, bool onlyMissing) const;

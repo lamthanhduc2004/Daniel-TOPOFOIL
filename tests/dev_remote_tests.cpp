@@ -57,6 +57,11 @@ int main(int, char** argv)
         [](char a, std::uint8_t b) { return static_cast<std::uint8_t>(a) == b; }), "screenshot is unchanged");
     Check(Tool("quit") != 0, "errors reach the caller");
     Check(Tool("ping") == 0, "server goes on after an error");
+    seen.clear();
+    for (int i = 0; i < 2; i++)
+        Check(std::system("perl -MIO::Socket::INET -e '$s=IO::Socket::INET->new(PeerAddr=>\"127.0.0.1:28790\");"
+            "print $s \"#7 PRESS A\\n\"; $s->flush; $_=<$s>; exit(/^OK/?0:1)'") == 0, "numbered command is answered");
+    Check(seen == "PRESS(A)", "a command sent again is not repeated");
     // The address comes from a file here, as in normal use.
     std::filesystem::create_directories(shot + ".d/build/dev");
     std::ofstream(shot + ".d/build/dev/switch-ip") << "127.0.0.1\n";

@@ -61,9 +61,9 @@ namespace inst::ui {
         this->batteryCap = Rectangle::New(0, 0, 3, 6, COLOR("#FFFFFF66"));
         this->pageInfoText = TextBlock::New(10, 89, "inst.sd.top_info"_lang, 30);
         this->pageInfoText->SetColor(COLOR("#FFFFFFFF"));
-        this->butText = TextBlock::New(10, 678, "inst.sd.buttons"_lang, 20);
+        this->butText = TextBlock::New(10, 678, GameListHints("inst.sd.buttons"_lang), 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
-        this->bottomHintSegments = BuildBottomHintSegments("inst.sd.buttons"_lang, 10, 20);
+        this->bottomHintSegments = BuildBottomHintSegments(this->butText->GetText(), 10, 20);
         this->menu = inst::theme::Menu::New(0, 136, 1280, COLOR("#FFFFFF00"), 50, 10);
         if (inst::config::oledMode) {
             this->menu->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#FFFFFF33")));
@@ -175,7 +175,7 @@ namespace inst::ui {
         queueSavedSelection = selectedTitles; selectedTitles.clear(); queueAddMode = true;
         touchTapActive = false; hasLastTap = false; bottomHintTouch = {};
         drawMenuItems(false, currentDir);
-        butText->SetText(" Select     Add to queue     Queue");
+        butText->SetText(GameListHints(" Select     Add to queue     Queue"));
         bottomHintSegments = BuildBottomHintSegments(butText->GetText(), 10, 20);
         mainApp->LoadLayout(mainApp->sdinstPage);
     }
@@ -184,7 +184,7 @@ namespace inst::ui {
         if (!queueAddMode) return;
         queueAddMode = false; selectedTitles = std::move(queueSavedSelection);
         touchTapActive = false; hasLastTap = false; bottomHintTouch = {};
-        butText->SetText("inst.sd.buttons"_lang);
+        butText->SetText(GameListHints("inst.sd.buttons"_lang));
         bottomHintSegments = BuildBottomHintSegments(butText->GetText(), 10, 20);
     }
 
@@ -201,6 +201,33 @@ namespace inst::ui {
         } else dialogResult = mainApp->CreateShowDialog("inst.target.desc00"_lang + std::to_string(this->selectedTitles.size()) + "inst.target.desc01"_lang, "common.cancel_desc"_lang, {"inst.target.opt0"_lang, "inst.target.opt1"_lang}, false);
         if (dialogResult == -1) return;
         nspInstStuff::installNspFromFile(this->selectedTitles, dialogResult, this->ourFiles);
+        // A must not install the same files again.
+        const int row = this->menu->GetSelectedIndex();
+        this->drawMenuItems(true, this->currentDir);
+        this->menu->SetSelectedIndex(std::min<int>(row, this->menu->GetItems().size() - 1));
+    }
+
+    // Opens a folder. Installs the selected files or, without any, this one.
+    void sdInstPage::activateRow() {
+        const int row = this->menu->GetSelectedIndex();
+        const auto folders = this->ourDirectories.size() + (this->currentDir != "sdmc:/" ? 1 : 0);
+        if (!inst::util::FileRowIndex(row, folders, this->ourFiles.size())) {
+            this->selectNsp(row);
+            return;
+        }
+        const bool single = this->selectedTitles.empty();
+        if (single) this->selectNsp(row);
+        if (!this->selectedTitles.empty()) this->startInstall();
+        if (single && !this->queueAddMode && !this->selectedTitles.empty()) this->drawMenuItems(true, this->currentDir);
+    }
+
+    void sdInstPage::selectAll() {
+        std::vector<std::filesystem::path> files;
+        for (const auto& file : this->ourFiles)
+            if (!this->queueAddMode || instPage::canEnqueueTitle(file.string())) files.push_back(file);
+        if (this->selectedTitles.size() == files.size()) files.clear();
+        this->selectedTitles = std::move(files);
+        this->drawMenuItems(false, this->currentDir);
     }
 
     void sdInstPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
@@ -211,11 +238,6 @@ namespace inst::ui {
         }
         inst::util::playNavigationClickIfNeeded(Down);
         if (queueAddMode && (Down & HidNpadButton_B)) { instPage::showQueue(); return; }
-        if (queueAddMode && (Down & HidNpadButton_Y)) {
-            if (!selectedTitles.empty()) selectedTitles.clear();
-            else for (const auto& path : ourFiles) if (instPage::canEnqueueTitle(path.string())) selectedTitles.push_back(path);
-            drawMenuItems(false, currentDir); Down &= ~HidNpadButton_Y;
-        }
 
         if (!Pos.IsEmpty()) {
             if (!this->touchTapActive) {
@@ -245,10 +267,7 @@ namespace inst::ui {
                 }
 
                 if (doubleTap) {
-                    this->selectNsp(tappedIndex);
-                    if (this->ourFiles.size() == 1 && this->selectedTitles.size() == 1) {
-                        this->startInstall();
-                    }
+                    this->activateRow();
                     this->hasLastTap = false;
                     this->lastTapIndex = -1;
                 } else {
@@ -262,33 +281,25 @@ namespace inst::ui {
         }
 
         if (Down & HidNpadButton_B) {
-            mainApp->LoadLayout(mainApp->mainPage);
-        }
-        if (Down & HidNpadButton_A) {
-            this->selectNsp(this->menu->GetSelectedIndex());
-            if (this->ourFiles.size() == 1 && this->selectedTitles.size() == 1) {
-                this->startInstall();
+            if (this->currentDir != "sdmc:/") {
+                this->drawMenuItems(true, this->currentDir.parent_path());
+                this->menu->SetSelectedIndex(0);
+            } else {
+                mainApp->LoadLayout(mainApp->mainPage);
             }
+            return;
+        }
+        if (Down & (HidNpadButton_ZL | HidNpadButton_ZR)) this->menu->MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
+        if (Down & HidNpadButton_A) {
             this->hasLastTap = false;
             this->lastTapIndex = -1;
+            this->activateRow();
+            return;
         }
-        if ((Down & HidNpadButton_Y)) {
-            if (this->selectedTitles.size() == this->ourFiles.size()) this->drawMenuItems(true, currentDir);
-            else {
-                this->selectedTitles = this->ourFiles;
-                this->drawMenuItems(false, currentDir);
-            }
+        if (Down & HidNpadButton_Y) {
+            const int row = this->menu->GetSelectedIndex();
+            if (inst::util::FileRowIndex(row, this->ourDirectories.size() + (this->currentDir != "sdmc:/" ? 1 : 0), this->ourFiles.size())) this->selectNsp(row);
         }
-        if ((Down & HidNpadButton_X)) {
-            inst::ui::mainApp->CreateShowDialog("inst.sd.help.title"_lang, "inst.sd.help.desc"_lang, {"common.ok"_lang}, true);
-        }
-        if (Down & HidNpadButton_Plus) {
-            if (this->selectedTitles.empty() && inst::util::FileRowIndex(this->menu->GetSelectedIndex(),
-                    ourDirectories.size() + (currentDir != "sdmc:/" ? 1 : 0), ourFiles.size())) {
-                this->selectNsp(this->menu->GetSelectedIndex());
-            }
-            if (this->selectedTitles.size() > 0) this->startInstall();
-        }
+        if ((Down & HidNpadButton_X) && mainApp->AskFileMenu("inst.sd.help.title"_lang, "inst.sd.help.desc"_lang)) this->selectAll();
     }
 }
-

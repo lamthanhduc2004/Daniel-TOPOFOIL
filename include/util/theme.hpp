@@ -5,6 +5,7 @@
 #include <vector>
 #include <pu/ui/ui_Layout.hpp>
 #include <pu/ui/elm/elm_Menu.hpp>
+#include "util/held_repeat.hpp"
 
 namespace inst::theme {
     // Load on the UI thread before creating or recreating themed layouts.
@@ -31,6 +32,15 @@ namespace inst::theme {
         void SetSelectedIndex(s32 index);
         s32 GetVisibleTopIndex();
         void SetOnRowsRendered(std::function<void()> callback);
+        // Fills the checkbox of the rows for which this returns true. Unlike another
+        // icon, this needs no reload and leaves the list where it is.
+        void SetMarked(std::function<bool(s32)> callback) { marked = std::move(callback); }
+        void MovePage(s32 direction);
+        // Only one list on a page has the focus. The others show no frame and
+        // ignore buttons, but can still be touched.
+        void SetActive(bool value) { active = value; }
+        // Holding up or down keeps moving, as far as the end of the list.
+        void SetRepeat(bool value) { repeats = value; }
         void OnRender(pu::ui::render::Renderer::Ref& drawer, s32 x, s32 y) override;
         void OnInput(u64 down, u64 up, u64 held, pu::ui::Touch pos) override;
     private:
@@ -38,5 +48,10 @@ namespace inst::theme {
         pu::ui::Color originalColor;
         s32 visibleTopIndex = 0;
         std::function<void()> onRowsRendered;
+        std::function<bool(s32)> marked;
+        s32 rowHeight;
+        bool active = true;
+        bool repeats = false;
+        inst::util::HeldRepeat heldRepeat;
     };
 }

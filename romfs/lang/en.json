@@ -71,7 +71,7 @@
                 "alt_name": "Google Drive File",
                 "source_string": " from Google Drive"
             },
-            "top_info": "Select what files you want to install from the server, then press the Plus button!",
+            "top_info": "Select what files you want to install from the server, then press the A button!",
             "top_info1": "Waiting for a connection... Your Switch's IP Address is: ",
             "failed": "Failed to perform remote install!",
             "transfer_interput": "An error occured during data transfer. Check your network connection.",
@@ -87,7 +87,7 @@
         },
         "remote": {
             "loading": "Loading Remote list...",
-            "top_info": "Select what files you want to install from Remote, then press the Plus button! Section:",
+            "top_info": "Select what files you want to install from Remote, then press the A button! Section:",
             "failed": "Failed to load Remote",
             "unreachable": "Cannot reach Remote.",
             "encrypted_unsupported": "Encrypted Remote responses are not supported. Disable Encrypt Remote in Remote settings.",
@@ -148,9 +148,9 @@
         "sd": {
             "help": {
                 "title": "Help",
-                "desc": "Copy your NSP, NSZ, XCI, or XCZ files to your SD card, browse to and\nselect the ones you want to install, then press the Plus button."
+                "desc": "Copy your NSP, NSZ, XCI, or XCZ files to your SD card, browse to and\nselect the ones you want to install, then press the A button."
             },
-            "top_info": "Select what files you want to install, then press the Plus button!",
+            "top_info": "Select what files you want to install, then press the A button!",
             "source_string": " from SD card",
             "delete_info": " installed! Delete it from the SD card?",
             "delete_info_multi": " files installed successfully! Delete them from the SD card?",
@@ -160,9 +160,9 @@
         "hdd": {
             "help": {
                 "title": "Help",
-                "desc": "Plug in a USB SSD or hard drive, browse to and select NSP, NSZ, XCI,\nor XCZ files, then press the Plus button."
+                "desc": "Plug in a USB SSD or hard drive, browse to and select NSP, NSZ, XCI,\nor XCZ files, then press the A button."
             },
-            "top_info": "Select what files you want to install, then press the Plus button!",
+            "top_info": "Select what files you want to install, then press the A button!",
             "source_string": " from USB drive",
             "delete_info": " installed! Delete it from the USB drive?",
             "delete_info_multi": " files installed successfully! Delete them from the USB drive?",
@@ -177,7 +177,7 @@
                 "desc": "Files can be installed over USB from other devices using tools such as\nNS-USBloader in Tinfoil mode. To send files to your Switch, open one of\nthese pieces of software on your PC, select your files, then upload to\nyour console!\n\nUnfortunately USB installations require a specific setup on some\nplatforms, and can be rather buggy at times. If you can't figure it out,\ngive LAN/internet installs a try, or copy your files to your SD card and\ntry the \"Install from SD Card\" option on the main menu!"
             },
             "top_info": "USB connection successful! Waiting for list of files to be sent...",
-            "top_info2": "Select what files you want to install over USB, then press the Plus button!",
+            "top_info2": "Select what files you want to install over USB, then press the A button!",
             "error": "USB transfer timed out or failed",
             "source_string": " over USB",
             "buttons": " (Hold) Help     (Hold) Cancel",

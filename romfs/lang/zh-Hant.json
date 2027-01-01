@@ -71,7 +71,7 @@
         "alt_name": "Google網路硬碟檔案",
         "source_string": "來源為Google網路硬碟"
       },
-      "top_info": "選定要從伺服器安裝的檔案後，請按+鈕",
+      "top_info": "選定要從伺服器安裝的檔案後，請按A鈕",
       "top_info1": "正在等待連線中... 你的Switch主機IP是: ",
       "failed": "遠端安裝失敗！",
       "transfer_interput": "檔案傳輸時發生錯誤，請檢查網路連線狀態是否正常",
@@ -81,7 +81,7 @@
     },
     "remote": {
       "loading": "正在載入 Remote 清單...",
-      "top_info": "選擇要從 Remote 安裝的檔案，然後按下  鍵開始安裝！",
+      "top_info": "選擇要從 Remote 安裝的檔案，然後按下  鍵開始安裝！",
       "failed": "載入 Remote 失敗",
       "unreachable": "無法連線到 Remote。",
       "encrypted_unsupported": "不支援加密的 Remote 回應。請在 Remote 設定中停用「加密 Remote」。",
@@ -142,9 +142,9 @@
     "sd": {
       "help": {
         "title": "說明",
-        "desc": "請先將NSP、NSZ、XCI或XCZ檔案複製到SD卡，\n選定要進行安裝的檔案後，請按+鈕"
+        "desc": "請先將NSP、NSZ、XCI或XCZ檔案複製到SD卡，\n選定要進行安裝的檔案後，請按A鈕"
       },
-      "top_info": "選定要進行安裝的檔案後，請按+鈕",
+      "top_info": "選定要進行安裝的檔案後，請按A鈕",
       "source_string": " 從SD卡",
       "delete_info": " 安裝完成！是否將檔案從SD卡刪除？",
       "delete_info_multi": " 所選的檔案均安裝完成！是否將所選的檔案從SD卡刪除？",
@@ -154,9 +154,9 @@
     "hdd": {
       "help": {
         "title": "說明",
-        "desc": "連接 USB SSD 或硬碟，瀏覽並選取 NSP、NSZ、XCI 或 XCZ 檔案，然後按下  鍵開始安裝。"
+        "desc": "連接 USB SSD 或硬碟，瀏覽並選取 NSP、NSZ、XCI 或 XCZ 檔案，然後按下  鍵開始安裝。"
       },
-      "top_info": "選擇要安裝的檔案，然後按下  鍵開始安裝！",
+      "top_info": "選擇要安裝的檔案，然後按下  鍵開始安裝！",
       "source_string": " 來自 USB 裝置",
       "delete_info": " 已安裝完成！是否從 USB 裝置中刪除此檔案？",
       "delete_info_multi": " 個檔案已成功安裝！是否從 USB 裝置中刪除這些檔案？",
@@ -171,7 +171,7 @@
         "desc": "在Tinfoil模式下，檔案也可透過NS-USBloader這類工具來進行USB安裝。\n要將檔案上傳到你的Switch，在電腦或手機上選定要傳輸的檔案，點擊等待完成即可。\n\n然而透過USB安裝時，在某些平台上需要特定的設備，可能衍生更多的問題。\n如果不確定如何使用USB安裝，可以改為嘗試透過區網或網路遠端安裝，\n或者將檔案複製到記憶卡，從程式主畫面執行\"使用SD卡進行安裝\""
       },
       "top_info": "USB連接成功！正在接收檔案列表...",
-      "top_info2": "選定要從USB安裝的檔案後，請按+鈕",
+      "top_info2": "選定要從USB安裝的檔案後，請按A鈕",
       "error": "USB傳輸逾時或失敗",
       "source_string": " 透過USB",
       "buttons": " (長按) 說明     (長按) 取消",

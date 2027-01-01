@@ -44,7 +44,22 @@ sub saved_ip {
 }
 
 # Returns (text, data), or dies with the answer of the app.
+# The network of the Switch may drop a connection. The command is then sent again
+# with the same number, so that the app does not carry it out twice.
+my $number = 0;
 sub request {
+    my ($line, $body, $tries, $meanwhile) = @_;
+    return request_once(@_) if defined $body || $meanwhile;
+    $line = "#$$-" . time . '-' . ++$number . " $line";
+    for my $attempt (1 .. 5) {
+        my @answer = eval { request_once($line, undef, $tries) };
+        return wantarray ? @answer : $answer[0] unless $@;
+        die $@ if $attempt == 5 || $@ !~ /closed without an answer|cut off/;
+        select undef, undef, undef, 0.5 * $attempt;
+    }
+}
+
+sub request_once {
     my ($line, $body, $tries, $meanwhile) = @_;
     my ($socket, $problem);
     for (1 .. ($tries || 4)) {

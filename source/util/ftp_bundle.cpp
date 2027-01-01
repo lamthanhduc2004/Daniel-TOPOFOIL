@@ -1,6 +1,7 @@
 #include "util/ftp_bundle.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <unordered_map>
 #include <unordered_set>
@@ -100,6 +101,29 @@ namespace inst::ftp {
         std::sort(missing.updates.begin(), missing.updates.end(), byPath);
         std::sort(missing.dlc.begin(), missing.dlc.end(), byPath);
         return missing;
+    }
+
+    std::vector<LibraryFile> FindGames(const std::vector<LibraryFile>& available)
+    {
+        std::vector<LibraryFile> games;
+        for (const auto& file : available) {
+            const auto kind = IdentifyPackage(file.path).kind;
+            if (kind == PackageKind::Game || kind == PackageKind::Unknown) games.push_back(file);
+        }
+        return games;
+    }
+
+    void SortByTitle(std::vector<LibraryFile>& files, const std::function<std::string(const std::string& path)>& title)
+    {
+        std::vector<std::pair<std::string, LibraryFile>> sorted;
+        sorted.reserve(files.size());
+        for (auto& file : files) {
+            std::string key = title(file.path);
+            for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            sorted.emplace_back(std::move(key), std::move(file));
+        }
+        std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) { return a.first != b.first ? a.first < b.first : a.second.path < b.second.path; });
+        for (std::size_t i = 0; i < files.size(); i++) files[i] = std::move(sorted[i].second);
     }
 
     bool IsIncluded(const BundleItem& item, const BundleOptions& options)

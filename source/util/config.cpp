@@ -28,6 +28,7 @@ namespace inst::config {
     bool ftpIncludeDlc = true;
     bool ftpXciUpdate = true;
     bool ftpXciDlc = true;
+    bool ftpGrid = true;
     bool gayMode;
     bool soundEnabled;
     bool oledMode;
@@ -913,6 +914,7 @@ namespace inst::config {
             {"ftpIncludeDlc", ftpIncludeDlc},
             {"ftpXciUpdate", ftpXciUpdate},
             {"ftpXciDlc", ftpXciDlc},
+            {"ftpGrid", ftpGrid},
             {"gAuthKey", gAuthKey},
             {"gayMode", gayMode},
             {"soundEnabled", soundEnabled},
@@ -995,6 +997,7 @@ namespace inst::config {
             if (j.contains("ftpIncludeDlc")) ftpIncludeDlc = j["ftpIncludeDlc"].get<bool>();
             if (j.contains("ftpXciUpdate")) ftpXciUpdate = j["ftpXciUpdate"].get<bool>();
             if (j.contains("ftpXciDlc")) ftpXciDlc = j["ftpXciDlc"].get<bool>();
+            if (j.contains("ftpGrid")) ftpGrid = j["ftpGrid"].get<bool>();
             if (j.contains("gAuthKey")) gAuthKey = j["gAuthKey"].get<std::string>();
             if (j.contains("gayMode")) gayMode = j["gayMode"].get<bool>();
             if (j.contains("soundEnabled")) soundEnabled = j["soundEnabled"].get<bool>();

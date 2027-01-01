@@ -140,7 +140,7 @@ namespace inst::ui {
         } else {
             mainApp->CallForRender(); // If we re-render a few times during this process the main screen won't flicker
             this->pageInfoText->SetText("inst.usb.top_info2"_lang);
-            this->setButtonsText("inst.usb.buttons2"_lang);
+            this->setButtonsText(GameListHints("inst.usb.buttons2"_lang));
             this->drawMenuItems(true);
             this->menu->SetSelectedIndex(0);
             mainApp->CallForRender();
@@ -157,6 +157,18 @@ namespace inst::ui {
         if (dialogResult == -1) return;
         usbInstStuff::installTitleUsb(this->selectedTitles, dialogResult);
         return;
+    }
+
+    // Installs the selected files or, without any, the focused one.
+    void usbInstPage::activateRow() {
+        const bool single = this->selectedTitles.empty();
+        if (single) this->selectTitle(this->menu->GetSelectedIndex());
+        if (!this->selectedTitles.empty()) this->startInstall();
+        // Only after a cancel is this page still on screen with the same files.
+        if (single && !this->selectedTitles.empty() && !this->menu->GetItems().empty()) {
+            this->selectedTitles.clear();
+            this->drawMenuItems(false);
+        }
     }
 
     void usbInstPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
@@ -191,10 +203,7 @@ namespace inst::ui {
                 }
 
                 if (doubleTap) {
-                    this->selectTitle(tappedIndex);
-                    if (this->menu->GetItems().size() == 1 && this->selectedTitles.size() == 1) {
-                        this->startInstall();
-                    }
+                    this->activateRow();
                     this->hasLastTap = false;
                     this->lastTapIndex = -1;
                 } else {
@@ -211,28 +220,17 @@ namespace inst::ui {
             tin::util::USBCmdManager::SendExitCmd();
             mainApp->LoadLayout(mainApp->mainPage);
         }
+        if (this->menu->GetItems().empty()) return;
+        if (Down & (HidNpadButton_ZL | HidNpadButton_ZR)) this->menu->MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
         if (Down & HidNpadButton_A) {
-            this->selectTitle(this->menu->GetSelectedIndex());
-            if (this->menu->GetItems().size() == 1 && this->selectedTitles.size() == 1) {
-                this->startInstall();
-            }
-            this->hasLastTap = false;
-            this->lastTapIndex = -1;
+            this->activateRow();
+            return;
         }
-        if ((Down & HidNpadButton_Y)) {
-            if (this->selectedTitles.size() == this->menu->GetItems().size()) this->drawMenuItems(true);
-            else {
-                this->selectedTitles = this->ourTitles;
-                this->drawMenuItems(false);
-            }
-        }
-        if (Down & HidNpadButton_Plus) {
-            if (this->selectedTitles.size() == 0) {
-                this->selectTitle(this->menu->GetSelectedIndex());
-                this->startInstall();
-                return;
-            }
-            this->startInstall();
+        if ((Down & HidNpadButton_Y)) this->selectTitle(this->menu->GetSelectedIndex());
+        if ((Down & HidNpadButton_X) && mainApp->AskFileMenu()) {
+            if (this->selectedTitles.size() == this->ourTitles.size()) this->selectedTitles.clear();
+            else this->selectedTitles = this->ourTitles;
+            this->drawMenuItems(false);
         }
     }
 

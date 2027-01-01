@@ -29,6 +29,9 @@ namespace inst::ftp {
 
     // Text measured in columns: East Asian characters take two.
     std::string FitColumns(const std::string& text, std::size_t columns);
+    // Joins name and suffix within that width. A last "[...]" of the name stays
+    // readable, since it tells an update or DLC from its game.
+    std::string FitRow(const std::string& name, const std::string& suffix, std::size_t columns);
     // Breaks at spaces, or inside words that are too long for one line.
     std::string WrapColumns(const std::string& text, std::size_t columns, std::size_t maxLines);
 }

@@ -179,7 +179,7 @@ namespace inst::ui {
             mainApp->CallForRender(); // If we re-render a few times during this process the main screen won't flicker
             sourceString = "inst.net.source_string"_lang;
             this->pageInfoText->SetText("inst.net.top_info"_lang);
-            this->setButtonsText("inst.net.buttons1"_lang);
+            this->setButtonsText(GameListHints("inst.net.buttons1"_lang));
             this->drawMenuItems(true);
             this->menu->SetSelectedIndex(0);
             mainApp->CallForRender();
@@ -206,6 +206,18 @@ namespace inst::ui {
         return;
     }
 
+    // Installs the selected files or, without any, the focused one.
+    void netInstPage::activateRow() {
+        const bool single = this->selectedUrls.empty();
+        if (single) this->selectTitle(this->menu->GetSelectedIndex());
+        if (!this->selectedUrls.empty()) this->startInstall(false);
+        // Only after a cancel is this page still on screen with the same files.
+        if (single && !this->selectedUrls.empty() && !this->menu->GetItems().empty()) {
+            this->selectedUrls.clear();
+            this->drawMenuItems(false);
+        }
+    }
+
     void netInstPage::onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos) {
         int bottomTapX = 0;
         if (DetectBottomHintTap(Pos, this->bottomHintTouch, 668, 52, bottomTapX)) {
@@ -222,24 +234,17 @@ namespace inst::ui {
             netInstStuff::OnUnwound();
             mainApp->LoadLayout(mainApp->mainPage);
         }
-        if ((Down & HidNpadButton_A) || (Up & TouchPseudoKey)) {
-            this->selectTitle(this->menu->GetSelectedIndex());
-            if (this->menu->GetItems().size() == 1 && this->selectedUrls.size() == 1) {
-                this->startInstall(false);
-            }
+        if (this->menu->GetItems().empty()) return;
+        if (Down & (HidNpadButton_ZL | HidNpadButton_ZR)) this->menu->MovePage((Down & HidNpadButton_ZR) ? 1 : -1);
+        if (Down & HidNpadButton_A) {
+            this->activateRow();
+            return;
         }
-        if ((Down & HidNpadButton_Y)) {
-            if (this->selectedUrls.size() == this->menu->GetItems().size()) this->drawMenuItems(true);
-            else {
-                this->selectedUrls = this->ourUrls;
-                this->drawMenuItems(false);
-            }
-        }
-        if (Down & HidNpadButton_Plus) {
-            if (this->selectedUrls.size() == 0) {
-                this->selectTitle(this->menu->GetSelectedIndex());
-            }
-            this->startInstall(false);
+        if ((Down & HidNpadButton_Y) || (Up & TouchPseudoKey)) this->selectTitle(this->menu->GetSelectedIndex());
+        if ((Down & HidNpadButton_X) && mainApp->AskFileMenu()) {
+            if (this->selectedUrls.size() == this->ourUrls.size()) this->selectedUrls.clear();
+            else this->selectedUrls = this->ourUrls;
+            this->drawMenuItems(false);
         }
     }
 

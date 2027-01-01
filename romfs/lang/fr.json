@@ -71,7 +71,7 @@
         "alt_name": "Fichier Google Drive",
         "source_string": " à partir de Google Drive"
       },
-      "top_info": "Sélectionnez les fichiers que vous voulez installer à partir du serveur, puis appuyez sur le bouton Plus !",
+      "top_info": "Sélectionnez les fichiers que vous voulez installer à partir du serveur, puis appuyez sur le bouton A !",
       "top_info1": "En attente d'une connexion... L'adresse IP de votre switch est : ",
       "failed": "Echec de l'installation à distance !",
       "transfer_interput": "Une erreur s'est produite pendant le transfert des données. Vérifiez votre connexion réseau.",
@@ -87,7 +87,7 @@
     },
     "remote": {
       "loading": "Chargement de la liste de Remote...",
-      "top_info": "Sélectionnez les fichiers que vous voulez installer depuis Remote, puis appuyez sur le bouton Plus !",
+      "top_info": "Sélectionnez les fichiers que vous voulez installer depuis Remote, puis appuyez sur le bouton A !",
       "failed": "Échec du chargement de Remote",
       "unreachable": "Impossible de joindre Remote.",
       "encrypted_unsupported": "Les réponses chiffrées de Remote ne sont pas prises en charge. Désactivez « Chiffrer Remote » dans les paramètres de Remote.",
@@ -148,9 +148,9 @@
     "sd": {
       "help": {
         "title": "Aide",
-        "desc": "Copiez vos fichiers NSP, NSZ, XCI ou XCZ sur votre carte SD, recherchez et\nsélectionnez ceux que vous voulez installer, puis appuyez sur le bouton Plus."
+        "desc": "Copiez vos fichiers NSP, NSZ, XCI ou XCZ sur votre carte SD, recherchez et\nsélectionnez ceux que vous voulez installer, puis appuyez sur le bouton A."
       },
-      "top_info": "Sélectionnez les fichiers que vous voulez installer, puis appuyez sur le bouton Plus !",
+      "top_info": "Sélectionnez les fichiers que vous voulez installer, puis appuyez sur le bouton A !",
       "source_string": " à partir de la carte SD",
       "delete_info": " Installation réussie! Supprimer de la carte SD?",
       "delete_info_multi": " fichiers installés avec succès ! Les supprimer de la carte SD ?",
@@ -160,9 +160,9 @@
     "hdd": {
       "help": {
         "title": "Aide",
-        "desc": "Branchez un SSD ou un disque dur USB, recherchez et sélectionnez des fichiers NSP, NSZ, XCI\nou XCZ, puis appuyez sur le bouton Plus."
+        "desc": "Branchez un SSD ou un disque dur USB, recherchez et sélectionnez des fichiers NSP, NSZ, XCI\nou XCZ, puis appuyez sur le bouton A."
       },
-      "top_info": "Sélectionnez les fichiers à installer depuis le disque USB, puis appuyez sur le bouton Plus !",
+      "top_info": "Sélectionnez les fichiers à installer depuis le disque USB, puis appuyez sur le bouton A !",
       "source_string": " depuis le disque USB",
       "delete_info": " installé ! Le supprimer du disque USB ?",
       "delete_info_multi": " fichiers installés avec succès ! Les supprimer du disque USB ?",
@@ -177,7 +177,7 @@
         "desc": "Les fichiers peuvent être installés à partir du port USB depuis vos autres périphériques à l'aide d'outils tels que\nNS-USBloader en mode Tinfoil. Pour envoyer des fichiers à votre Switch, ouvrez un\nde ces logiciels sur votre PC, sélectionnez vos fichiers, puis téléchargez-les\nsur votre console !\n\nMalheureusement, les installations USB nécessitent une configuration spécifique sur certaines\nplates-formes, et peuvent parfois être assez buggées. Si vous n'arrivez pas à comprendre,\nessayez les installations LAN/internet, ou copiez vos fichiers sur votre carte SD et\nessayezl'option \"Installer à partir de la carte SD\" depuis le menu principal!"
       },
       "top_info": "Connexion USB réussie ! En attente de l'envoi de la liste des fichiers...",
-      "top_info2": "Sélectionnez les fichiers que vous voulez installer par USB, puis appuyez sur le bouton Plus !",
+      "top_info2": "Sélectionnez les fichiers que vous voulez installer par USB, puis appuyez sur le bouton A !",
       "error": "Le transfert USB a été interrompu ou a échoué",
       "source_string": " à partir d'un périphèrique USB",
       "buttons": " (Maintenir) Aide     (Maintenir) Annuler",

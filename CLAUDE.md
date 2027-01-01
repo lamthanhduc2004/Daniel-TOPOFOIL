@@ -43,18 +43,20 @@ Bản thử (`DEV_REMOTE=1`, file `cyberfoil-dev.nro`) nhận lệnh từ máy t
 ```powershell
 .\tools\dev.cmd switch build
 .\tools\dev.cmd switch start ĐỊA_CHỈ_IP_SWITCH
-.\tools\dev.cmd switch load then press DOWN DOWN A then wait 2 then shot build/dev/x.png
+.\tools\dev.cmd switch load then wait 2 then press LEFT then shot build/dev/x.png
 ```
 
 `start` chỉ cần cho lần đầu, sau đó `load` tự thay bản mới. Danh sách lệnh ở đầu `tools/switch.pl`. Lệnh `log` in từng bước FTP, không có mật khẩu hay địa chỉ.
 
 - Không thử cổng NXlink 28280 bằng kết nối TCP rỗng: Sphaira ngừng nhận.
+- Bàn phím hệ thống (ví dụ khi mở Remote mà chưa có địa chỉ) chặn mọi lệnh kể cả `load`; phải bấm B trên Switch.
 - Ảnh chụp có thể lộ địa chỉ NAS; chỉ để trong `build/dev`.
 - Hỏi chủ dự án trước khi cài hay xoá game.
 
 ### Phát hành bản mới
 
-1. Tăng `APP_VERSION` trong `Makefile`, commit và push.. Tạo và push tag cùng số phiên bản; nội dung tag là danh sách thay đổi hiện trong app:
+1. Tăng `APP_VERSION` trong `Makefile`, commit và push.
+2. Tạo và push tag cùng số phiên bản; nội dung tag là danh sách thay đổi hiện trong app:
 
 ```powershell
 git tag -a v1.6.0 -m "Nội dung thay đổi"
@@ -67,7 +69,8 @@ GitHub Actions (`topofoil-release.yml`) tự build và đăng bản phát hành.
 
 | File | Vai trò |
 |---|---|
-| `source/ui/ftpPage.cpp` | Trang FTP: duyệt, tìm kiếm, chọn file, ảnh bìa, quét ngầm |
+| `source/ui/ftpPage.cpp` | Trang chính: menu bên trái, danh sách game, duyệt, tìm kiếm, chọn file, ảnh bìa, quét ngầm |
+| `source/ui/coverGrid.cpp` | Lưới ảnh bìa 6×3; vị trí trong lưới ở `util/grid_position.hpp` |
 | `source/ui/ftpInstallPage.cpp` | Màn hình cài: nơi cài, update, DLC, dung lượng |
 | `source/util/ftp_bundle.cpp` | Ghép game với bản update mới nhất và DLC; so máy với NAS |
 | `source/ftpInstall.cpp` | Chạy hàng chờ cài đặt |
@@ -95,12 +98,24 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **"Reinstall" tải lại thật, nhưng chỉ thay từng file khi bản mới đã tải xong**, nên huỷ giữa chừng không làm hỏng game. Lựa chọn này không được nhớ.
 - **Hàng chờ được lưu sau mỗi thay đổi**, file đang cài vẫn nằm trong đó đến khi xong. Mỗi file nhớ nơi cài và Reinstall của nó. Chỉ lưu cho một máy chủ.
 - **File lỗi không dừng hàng chờ**; cuối cùng mới hỏi thử lại, giữ lại hay bỏ.
-- **New Games/Updates/DLC (nút ZL) dùng chung màn hình với tìm kiếm.** So theo mã và phiên bản trong tên file, nên file không có mã thì không hiện. Game mới xếp theo ngày file trên NAS.
+- **New games/Updates/DLC (menu bên trái) dùng chung màn hình với tìm kiếm.** So theo mã và phiên bản trong tên file, nên file không có mã thì không hiện. Game mới xếp theo ngày file trên NAS.
 - **Gọi `RestartFrame()` sau khi vẽ khung hình từ trong `onInput`** (hộp thoại, màn hình cài), nếu không khung cũ bị in chồng.
 - **Dùng `inst::curl::Start()` và `Stop()` thay cho `curl_global_init`.** Trình nạp homebrew giữ nguyên tiến trình khi đổi app, nên dịch vụ nào không đóng thì bị giữ lại mãi.
 - **"Inside XCI" chọn update và DLC nằm chung file XCI/XCZ.** Chỉ biết trong file có gì sau khi mở nó, nên màn hình cài ghi dung lượng "up to". File không chứa game thì luôn cài hết. Lựa chọn được nhớ, và lưu cho từng file trong hàng chờ.
 - **Tên hiện trong menu là CYBER-TOPOFOIL** (bản thử thêm chữ DEV), đặt ở `APP_TITLE` trong `Makefile`. Tên file và thư mục `/switch/CyberFoil` giữ nguyên để không mất cài đặt. Trong `romfs/lang` cũng dùng tên mới; "CyberFoil" chỉ còn ở phần Credits và ở tên chế độ máy chủ Remote.
 - **App tự cập nhật từ bản phát hành của repo này** (`updateRepo` trong `config.hpp`), không lấy của CyberFoil gốc vì bản đó không có phần FTP. Phần này (`app_update.cpp`) kiểm tra chứng chỉ máy chủ và SHA-256 mà GitHub công bố, khác với các phần tải khác của app. Bản cũ được giữ lại với đuôi `.old`.
+- **Nút bấm theo Tinfoil**: A mở/cài, B lùi, + tìm, Y chọn nhiều file, X mở menu, ZL/ZR nhảy trang, − đổi giữa lưới ảnh bìa và danh sách. Màn hình cài chỉ cài khi bấm A ở dòng Install. Hàng chờ: Y bỏ file, + thêm game, B hỏi lại rồi mới dừng. Không dùng logo hay hình của Tinfoil.
+- **App mở vào danh sách game khi đã có máy chủ FTP** (`LoadStartPage`), nếu chưa có thì vào lưới các nguồn cũ. Lưới này giờ là "Other sources". Chỉ thoát bằng B ở danh sách Games, có hỏi lại.
+- **Mục Games gồm cả file không có mã trong tên**, không gồm update và DLC. File browser hiện đủ mọi file.
+- **Số lượng ở menu trái đếm sau khi danh sách đã hiện** (khoảng 0,3 giây). Tên game được nhớ lại sau lần tra đầu (danh sách 5.417 game: 1,3 giây lúc mở app, sau đó 0,35 giây).
+- **Vào "Other sources" thì dừng quét**, quay lại thì quét tiếp.
+- **Các nguồn khác dùng cùng nút**: `GameListHints` đổi ký hiệu trong các câu hướng dẫn đã dịch, nên không phải sửa từng ngôn ngữ.
+- **Lưới ảnh bìa là mặc định** cho các danh sách game và kết quả tìm kiếm, lựa chọn được nhớ (`ftpGrid`). File browser luôn là danh sách.
+- **Lưới chỉ nạp ảnh đang thấy, mỗi khung hình một ảnh** (khoảng 5 ms), và giữ 72 ảnh gần nhất. Khi hiện lưới thì không dựng các dòng của danh sách.
+- **Giữ nút hướng thì cuộn liên tục** ở trang game (`HeldRepeat`), dừng ở hai đầu. Plutonium chỉ nhận lúc vừa bấm.
+- **A cài các file đã chọn, nếu có**, nên lựa chọn bị xoá khi bắt đầu cài. File chưa cài được đã nằm trong hàng chờ.
+- **Khung quanh dòng đang chọn và ô đánh dấu do `inst::theme::Menu` tự vẽ**, không đổi biểu tượng, nên không phải dựng lại danh sách.
+- **Trong bản thử, máy tính đóng kết nối trước, không phải Switch.** Bên đóng trước còn giữ kết nối một lúc; Switch hết chỗ sau khoảng 30 lệnh và từ chối các lệnh tiếp theo.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
@@ -118,11 +133,17 @@ Chưa được xác nhận trên Switch: huỷ khi đang tải bản cập nhậ
 
 Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần khi bản thử khởi động lại. Mã này là hết bộ nhớ cho các kết nối tới `ssl`; app không đóng chúng khi thoát. Đã sửa (`inst::curl::Stop`) và đo trên Switch: số `free handles at start` của lệnh `ping` không giảm sau mỗi lần `load`; lệnh `leak` cố ý không đóng thì giảm 4. Nếu số này lại giảm dần thì có dịch vụ khác chưa được đóng.
 
-Kế hoạch, làm giống Tinfoil:
+Giao diện mới, mỗi bước thử trên Switch rồi mới làm bước sau:
+
+1. Nút bấm, màn hình cài, khung chọn: xong, sẽ có trong 1.6.1.
+2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cảm ứng ở menu trái, cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
+3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Chưa thử cảm ứng trên lưới. Quay lại từ tìm kiếm thường mất 0,2–0,8 giây, có một lần 2,9 giây, chưa rõ nguyên nhân.
+
+Kế hoạch chức năng, làm giống Tinfoil:
 
 1. Đợt 1 (màn hình cài, Reinstall, tốc độ tải và ghi) đã xong.
 2. Đợt 2 (hàng chờ: đổi thứ tự, bỏ qua file lỗi và thử lại, nhớ sau khi đóng app) đã xong.
 3. Đợt 3 (New Games, New Updates, New DLC) đã xong.
 4. Đợt 4 (chọn update và DLC nằm trong file XCI) đã xong. Lệnh `dryrun` của bản thử đọc file rồi dừng trước khi cài.
 
-Việc nhỏ có thể làm: chỉ vẽ lại dòng vừa chọn thay vì cả danh sách, và dịch chữ trên trang FTP theo ngôn ngữ của app.
+Việc nhỏ có thể làm: dịch chữ trên trang FTP theo ngôn ngữ của app.

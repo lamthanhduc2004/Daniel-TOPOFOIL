@@ -282,7 +282,8 @@ namespace inst::dev
             if (name == "PING") {
                 const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - g_started).count();
                 return {true, std::string(g_slot < 0 ? "other" : kSlots[g_slot]) + " up " + std::to_string(seconds) + "s " + APP_VERSION_FULL +
-                    (appletGetAppletType() == AppletType_Application ? " application" : " applet") + ", free handles at start " + std::to_string(g_freeHandles), {}};
+                    (appletGetAppletType() == AppletType_Application ? " application" : " applet") + ", free handles at start " + std::to_string(g_freeHandles) +
+                    ", network errors " + std::to_string(g_server.Errors()) + " (last " + std::to_string(g_server.LastError()) + ")", {}};
             }
             if (name == "TEXT") {
                 std::lock_guard lock(g_mutex);

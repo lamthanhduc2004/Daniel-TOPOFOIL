@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
@@ -290,7 +291,7 @@ namespace inst::theme {
     }
 
     Menu::Menu(s32 x, s32 y, s32 width, pu::ui::Color optionColor, s32 itemSize, s32 itemsToShow, s32 fontSize)
-        : pu::ui::elm::Menu(x, y, width, optionColor, itemSize, itemsToShow, fontSize) {
+        : pu::ui::elm::Menu(x, y, width, optionColor, itemSize, itemsToShow, fontSize), rowHeight(itemSize) {
         SetOnFocusColor(inst::theme::Color("highlight", GetOnFocusColor()));
         SetScrollbarColor(inst::theme::Color("scrollbar", GetScrollbarColor()));
     }
@@ -309,6 +310,12 @@ namespace inst::theme {
         return std::clamp<s32>(visibleTopIndex, 0, std::max<s32>(0, static_cast<s32>(GetItems().size()) - 1));
     }
 
+    void Menu::MovePage(s32 direction) {
+        const auto count = static_cast<s32>(GetItems().size());
+        if (count == 0) return;
+        SetSelectedIndex(std::clamp<s32>(GetSelectedIndex() + direction * GetNumberOfItemsToShow(), 0, count - 1));
+    }
+
     void Menu::SetOnRowsRendered(std::function<void()> callback) {
         onRowsRendered = std::move(callback);
     }
@@ -324,6 +331,13 @@ namespace inst::theme {
             return buttons & ~(HidNpadButton_StickRUp | HidNpadButton_StickRDown |
                 HidNpadButton_StickRLeft | HidNpadButton_StickRRight);
         };
+        if (!active) down = up = held = 0;
+        if (repeats) {
+            const auto again = heldRepeat.Update(down, held, std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count());
+            if ((again & HidNpadButton_AnyUp) && GetSelectedIndex() > 0) down |= HidNpadButton_Up;
+            else if ((again & HidNpadButton_AnyDown) && GetSelectedIndex() + 1 < static_cast<s32>(GetItems().size())) down |= HidNpadButton_Down;
+        }
         pu::ui::elm::Menu::OnInput(normalizeStick(down), normalizeStick(up), normalizeStick(held), pos);
         if (!GetItems().empty()) {
             // Ordinary movement/touch preserves the viewport unless selection
@@ -353,6 +367,23 @@ namespace inst::theme {
             }
         }
         pu::ui::elm::Menu::OnRender(drawer, x, y);
+        const auto count = static_cast<s32>(GetItems().size());
+        const auto top = GetVisibleTopIndex();
+        const auto focus = Color("focus", HasColor("accent") ? Color("accent", {}) : pu::ui::Color::FromHex("#2FD0BDFF"));
+        for (s32 i = top; marked && i < std::min(count, top + GetNumberOfItemsToShow()); i++) {
+            // Exactly over the box of the icon, whose center is half a row from x + 25.
+            const auto size = rowHeight * 22 / 50;
+            if (marked(i)) drawer->RenderRectangleFill(focus, x + 25 + (rowHeight - size) / 2, y + (i - top) * rowHeight + (rowHeight - size) / 2, size, size);
+        }
+        if (const auto index = GetSelectedIndex(); active && index >= top && index < count && index < top + GetNumberOfItemsToShow()) {
+            constexpr s32 line = 3;
+            const auto rowY = y + (index - top) * rowHeight;
+            const auto width = GetWidth() - (count > GetNumberOfItemsToShow() ? 20 : 0); // Without the scrollbar.
+            drawer->RenderRectangleFill(focus, x, rowY, width, line);
+            drawer->RenderRectangleFill(focus, x, rowY + rowHeight - line, width, line);
+            drawer->RenderRectangleFill(focus, x, rowY, line, rowHeight);
+            drawer->RenderRectangleFill(focus, x + width - line, rowY, line, rowHeight);
+        }
         // Row overlays follow the viewport used for this frame, before the
         // layout forwards this frame's input to the menu.
         if (onRowsRendered) onRowsRendered();

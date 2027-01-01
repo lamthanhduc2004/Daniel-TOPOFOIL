@@ -1,5 +1,6 @@
 #include "util/ftp_titles.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <vector>
 #include "util/ftp_listing.hpp"
@@ -105,6 +106,19 @@ namespace inst::ftp {
     {
         if (columns < 4 || CountColumns(text) <= columns) return text;
         return TakeColumns(text, columns - 3) + "...";
+    }
+
+    std::string FitRow(const std::string& name, const std::string& suffix, std::size_t columns)
+    {
+        // Capitals are wider than the average letter.
+        const auto capitals = static_cast<std::size_t>(std::count_if(name.begin(), name.end(), [](char c) { return c >= 'A' && c <= 'Z'; }));
+        const std::size_t taken = CountColumns(suffix) + capitals / 6;
+        const std::size_t room = columns > taken + 4 ? columns - taken : 4;
+        if (CountColumns(name) <= room) return name + suffix;
+        const auto tag = name.back() == ']' ? name.rfind(" [") : std::string::npos;
+        if (tag != std::string::npos && CountColumns(name.substr(tag)) + 8 <= room)
+            return FitColumns(name.substr(0, tag), room - CountColumns(name.substr(tag))) + name.substr(tag) + suffix;
+        return FitColumns(name, room) + suffix;
     }
 
     std::string WrapColumns(const std::string& text, std::size_t columns, std::size_t maxLines)

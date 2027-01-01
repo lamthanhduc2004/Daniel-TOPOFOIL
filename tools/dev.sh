@@ -64,6 +64,7 @@ unit_tests() {
     unit ftp-transfer ftp_transfer_tests.cpp $src/ftp_transfer.cpp
     unit ftp-titles "$app" -DFTP_LIBRARY_NO_NETWORK ftp_titles_tests.cpp $src/ftp_titles.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
     unit ftp-bundle "$app" -DFTP_LIBRARY_NO_NETWORK ftp_bundle_tests.cpp $src/ftp_bundle.cpp $src/ftp_titles.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
+    unit grid grid_position_tests.cpp
     unit ui ui_dispatcher_tests.cpp
     unit queue install_queue_tests.cpp
     unit contents file_contents_tests.cpp

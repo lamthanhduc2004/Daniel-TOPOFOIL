@@ -71,7 +71,7 @@
         "alt_name": "Google Drive Datei",
         "source_string": " von Google Drive"
       },
-      "top_info": "Wähle Dateien zur Installation vom Server aus und drücke dann  !",
+      "top_info": "Wähle Dateien zur Installation vom Server aus und drücke dann  !",
       "top_info1": "Warte auf eine Verbindung... Die IP Adresse deiner Switch ist: ",
       "failed": "Ferninstallation fehlgeschlagen!",
       "transfer_interput": "Bei der Dateiübertragung ist ein Fehler aufgetreten.",
@@ -81,7 +81,7 @@
     },
     "remote": {
       "loading": "Remote-Liste wird geladen...",
-      "top_info": "Wähle aus, welche Dateien du aus dem Remote installieren möchtest, und drücke dann die Plus-Taste!",
+      "top_info": "Wähle aus, welche Dateien du aus dem Remote installieren möchtest, und drücke dann die A-Taste!",
       "failed": "Remote konnte nicht geladen werden",
       "unreachable": "Remote nicht erreichbar.",
       "encrypted_unsupported": "Verschlüsselte Remote-Antworten werden nicht unterstützt. Deaktiviere „Remote verschlüsseln“ in den Remote-Einstellungen.",
@@ -142,9 +142,9 @@
     "sd": {
       "help": {
         "title": "Hilfe",
-        "desc": "Kopiere NSP, NSZ, XCI oder XCZ Dateien auf deine SD Karte,\nsuche nach ihnen und wähle die zu installierenden Titel aus und drücke dann ."
+        "desc": "Kopiere NSP, NSZ, XCI oder XCZ Dateien auf deine SD Karte,\nsuche nach ihnen und wähle die zu installierenden Titel aus und drücke dann ."
       },
-      "top_info": "Wähle Dateien zur Installation aus und drücke dann !",
+      "top_info": "Wähle Dateien zur Installation aus und drücke dann !",
       "source_string": " von der SD Karte",
       "delete_info": " installiert! Soll es von der SD-Karte gelöscht werden?",
       "delete_info_multi": " Dateien erfolgreich installiert! Sollen diese von der SD-Karte gelöscht werden?",
@@ -154,9 +154,9 @@
     "hdd": {
       "help": {
         "title": "Hilfe",
-        "desc": "Schließe eine USB-SSD oder Festplatte an, suche nach NSP-, NSZ-, XCI-\noder XCZ-Dateien, wähle sie aus und drücke dann die Plus-Taste."
+        "desc": "Schließe eine USB-SSD oder Festplatte an, suche nach NSP-, NSZ-, XCI-\noder XCZ-Dateien, wähle sie aus und drücke dann die A-Taste."
       },
-      "top_info": "Wähle Dateien zur Installation vom USB-Laufwerk aus und drücke dann die Plus-Taste!",
+      "top_info": "Wähle Dateien zur Installation vom USB-Laufwerk aus und drücke dann die A-Taste!",
       "source_string": " vom USB-Laufwerk",
       "delete_info": " installiert! Von dem USB-Laufwerk löschen?",
       "delete_info_multi": " Dateien erfolgreich installiert! Von dem USB-Laufwerk löschen?",
@@ -171,7 +171,7 @@
         "desc": "Dateien können mit Tools, wie NS-USBloader im Tinfoil-Modus\nvon anderen Geräten aus installiert werden.\nUm Dateien an deine Switch zu senden, öffne\neins dieser Programme auf deinem PC oder mobilen Gerät, wähle die Dateien\naus und übertrage sie dann auf die Konsole!\n\nLeider erfordern USB-Installationen auf einigen Plattformen ein spezielles\nSetup und können manchmal ziemlich fehlerhaft sein. Falls das nicht klappt,\nversuche es mit LAN/Internet Installation oder kopiere deine Dateien auf\ndeine SD-Karte und versuche die Option \"Von SD-Karte installieren\" im Hauptmenü!"
       },
       "top_info": "USB verbunden! Warte auf die Dateiliste...",
-      "top_info2": "Wähle Dateien zur Installation aus und drücke dann  !",
+      "top_info2": "Wähle Dateien zur Installation aus und drücke dann  !",
       "error": "USB Übertragung ist zeitlich abgelaufen oder fehlgeschlagen",
       "source_string": " über USB",
       "buttons": " (Halten) Hilfe     (Halte) Abbrechen",

@@ -30,6 +30,17 @@ namespace inst::dev
         void Pause(int milliseconds) { std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds)); }
     }
 
+    // The network service also reports temporary problems while other parts of the
+    // app keep it busy. Only a lost connection is final; the rest ends by timeout.
+    bool Server::CanRetry()
+    {
+        const int error = errno;
+        if (error == EAGAIN || error == EWOULDBLOCK || error == EINTR) return true;
+        m_errors++;
+        m_lastError = error;
+        return error != ECONNRESET && error != ENOTCONN && error != EPIPE && error != EBADF;
+    }
+
     bool Server::Start(std::uint16_t port, std::uint32_t peer, Command command, Load load)
     {
         if (m_listener >= 0 || peer == 0) return false;
@@ -90,7 +101,7 @@ namespace inst::dev
             if (count > 0) {
                 done += static_cast<std::size_t>(count);
                 last = Clock::now();
-            } else if (count == 0 || !WouldBlock() || Clock::now() - last > kIdleTimeout) break;
+            } else if (count == 0 || !CanRetry() || Clock::now() - last > kIdleTimeout) break;
             else Pause(1);
         }
         return done;
@@ -105,7 +116,7 @@ namespace inst::dev
             if (count > 0) {
                 done += static_cast<std::size_t>(count);
                 last = Clock::now();
-            } else if ((count < 0 && !WouldBlock()) || Clock::now() - last > kIdleTimeout) return false;
+            } else if ((count < 0 && !CanRetry()) || Clock::now() - last > kIdleTimeout) return false;
             else Pause(1);
         }
         return true;
@@ -120,6 +131,11 @@ namespace inst::dev
             if (letter != '\r') line += letter;
         }
         if (letter != '\n') return;
+        std::string id;
+        if (!line.empty() && line[0] == '#') {
+            id = line.substr(0, line.find(' '));
+            line.erase(0, id.size() + 1);
+        }
 
         const auto space = line.find(' ');
         const std::string name = line.substr(0, space);
@@ -129,13 +145,17 @@ namespace inst::dev
             const std::size_t size = std::strtoull(arguments.c_str(), nullptr, 10);
             if (size == 0 || size > kMaxFile) reply = {false, "Bad file size", {}};
             else reply = m_load(name, size, [&](void* data, std::size_t length) { return Receive(client, data, length); });
+        } else if (!id.empty() && id == m_lastId) {
+            reply = m_lastReply;
         } else {
             reply = m_command(name, arguments);
+            m_lastId = id;
+            m_lastReply = reply;
         }
         const std::string header = std::string(reply.ok ? "OK " : "ERR ") + std::to_string(reply.data.size()) + " " + reply.text + "\n";
         if (Send(client, header.data(), header.size()) && !reply.data.empty()) Send(client, reply.data.data(), reply.data.size());
-        // Lets the PC finish reading before the connection is dropped.
-        shutdown(client, SHUT_WR);
+        // The side that closes first keeps the connection for a while longer. That has
+        // to be the PC: the Switch runs out of them after some thirty commands.
         char rest[64];
         const auto until = Clock::now() + std::chrono::seconds(2);
         while (Clock::now() < until && !m_stop) {

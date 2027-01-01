@@ -156,6 +156,26 @@ namespace inst::ui {
         pu::ui::Application::Close();
     }
 
+    void MainApplication::LoadStartPage() {
+        if (ftpPage::HasServer()) this->ftppage->show();
+        else this->LoadLayout(this->mainPage);
+    }
+
+    void MainApplication::AskExit() {
+        if (this->CreateShowDialog("Exit CYBER-TOPOFOIL?", "", {"Stay", "Exit"}, false) != 1) return;
+        this->FadeOut();
+        this->Close();
+    }
+
+    bool MainApplication::AskFileMenu(const std::string& helpTitle, const std::string& helpText) {
+        std::vector<std::string> options = {"Select all / none"};
+        if (!helpText.empty()) options.push_back(helpTitle);
+        options.push_back("common.close"_lang);
+        const int answer = this->CreateShowDialog("More", "", options, true);
+        if (answer == 1 && !helpText.empty()) this->CreateShowDialog(helpTitle, helpText, {"common.ok"_lang}, true);
+        return answer == 0;
+    }
+
     void MainApplication::RefreshInputDevice(bool force) {
         if (!IsUiThread()) return;
         const AppletFocusState focus = appletGetFocusState();
@@ -296,7 +316,7 @@ namespace inst::ui {
         inst::theme::Load(inst::config::appDir, inst::config::themeFile);
 
         this->RecreateLayouts();
-        this->LoadLayout(this->mainPage);
+        this->LoadStartPage();
 
         this->AddThread([this]() {
             this->uiDispatcher.drain();

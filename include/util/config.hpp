@@ -45,6 +45,7 @@ namespace inst::config {
     extern bool ftpIncludeDlc;
     extern bool ftpXciUpdate;
     extern bool ftpXciDlc;
+    extern bool ftpGrid; // Game lists show covers instead of rows.
     extern bool autoUpdate;
     extern bool gayMode;
     extern bool soundEnabled;

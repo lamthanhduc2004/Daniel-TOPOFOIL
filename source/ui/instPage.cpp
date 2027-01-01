@@ -553,10 +553,10 @@ namespace inst::ui {
                 queueRowTitles[row]->SetColor(selected ? inst::theme::Color("selected_text", COLOR("#FFFFFFFF")) : COLOR("#FFFFFFFF"));
                 queueRowNumbers[row]->SetText(std::to_string(position + 1)); FitQueueText(queueRowTitles[row], entry.name, 454);
                 FitQueueText(queueRowDetails[row], (position == 0 ? "Next to install  •  " : "Waiting  •  ") + entry.detail, 454);
-                queueRowActions[row]->SetText(selected ? " Remove" : "");
+                queueRowActions[row]->SetText(selected ? "\uE0E3 Remove" : "");
                 loadQueueIcon(row, pending[position]);
             }
-            hintText->SetText(queueBrowser ? " Remove     / Move     Add titles     Screen off     Cancel" : " Remove     / Move     Screen off     Cancel");
+            hintText->SetText(std::string("\uE0E3 Remove    \uE0E4/\uE0E5 Move    ") + (queueBrowser ? "\uE0EF Add titles    " : "") + "\uE0E2 Screen off    \uE0E1 Cancel");
         }
         hintText->SetX(1280 - 10 - hintText->GetTextWidth()); bottomHintSegments = BuildBottomHintSegments(hintText->GetText(), hintText->GetX(), 20);
     }
@@ -645,15 +645,15 @@ namespace inst::ui {
             if (g_installDimLblReady && R_SUCCEEDED(lblSwitchBacklightOff(0))) g_installScreenOff = true;
             return;
         }
-        if (installActive && !isInstallCancelRequested() && !queueNames.empty() && (Down & (directions | HidNpadButton_A | HidNpadButton_Y | HidNpadButton_L | HidNpadButton_R))) {
-            if ((Down & HidNpadButton_Y) && queueBrowser) { queueBrowserOpen = true; queueBrowser(); return; }
+        if (installActive && !isInstallCancelRequested() && !queueNames.empty() && (Down & (directions | HidNpadButton_Plus | HidNpadButton_Y | HidNpadButton_L | HidNpadButton_R))) {
+            if ((Down & HidNpadButton_Plus) && queueBrowser) { queueBrowserOpen = true; queueBrowser(); return; }
             const auto pending = queue.snapshot(); const auto count = pending.size();
             if ((Down & HidNpadButton_Down) && queueSelection + 1 < count) ++queueSelection;
             if ((Down & HidNpadButton_Up) && queueSelection) --queueSelection;
             if ((Down & HidNpadButton_Right) && count) queueSelection = std::min(queueSelection + kQueueVisibleRows, count - 1);
             if (Down & HidNpadButton_Left) queueSelection = queueSelection >= kQueueVisibleRows ? queueSelection - kQueueVisibleRows : 0;
             bool changed = false;
-            if ((Down & HidNpadButton_A) && queueSelection < count) changed = queue.remove(pending[queueSelection]);
+            if ((Down & HidNpadButton_Y) && queueSelection < count) changed = queue.remove(pending[queueSelection]);
             else if ((Down & (HidNpadButton_L | HidNpadButton_R)) && queueSelection < count) {
                 const int offset = (Down & HidNpadButton_L) ? -1 : 1;
                 changed = queue.move(pending[queueSelection], offset);
@@ -664,6 +664,10 @@ namespace inst::ui {
         }
         if (Down & HidNpadButton_B) {
             if (installActive) {
+                if (isInstallCancelRequested()) return;
+                // The installation goes on, and may even end, while this is open.
+                if (mainApp->CreateShowDialog("Stop now?", "What is being downloaded will have to start again.", {"Continue", "Stop"}, false) != 1 ||
+                    !installActive) return;
                 requestInstallCancel();
                 if (inst::mtp::IsStreamInstallActive()) { inst::mtp::CancelStreamInstall(); finishInstall(); }
                 setInstInfoText("Cancelling install..."); return;

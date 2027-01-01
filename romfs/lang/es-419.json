@@ -71,7 +71,7 @@
         "alt_name": "Archivo de Google Drive",
         "source_string": " desde Google Drive"
       },
-      "top_info": "¡Selecciona los archivos que quieres instalar desde el servidor, luego pulsa el botón +!",
+      "top_info": "¡Selecciona los archivos que quieres instalar desde el servidor, luego pulsa el botón A!",
       "top_info1": "Esperando una conexión... La dirección IP de tu Switch es: ",
       "failed": "¡No se pudo realizar la instalación remota!",
       "transfer_interput": "Ha ocurrido un error al transmitir los datos. Comprueba tu conexión de red.",
@@ -81,7 +81,7 @@
     },
     "remote": {
       "loading": "Cargando lista de Remote...",
-      "top_info": "Selecciona los archivos que quieres instalar desde Remote y luego pulsa el botón +",
+      "top_info": "Selecciona los archivos que quieres instalar desde Remote y luego pulsa el botón A",
       "failed": "No se pudo cargar Remote",
       "unreachable": "No se puede acceder a Remote.",
       "encrypted_unsupported": "Las respuestas cifradas de Remote no son compatibles. Desactiva «Cifrar Remote» en los ajustes de Remote.",
@@ -142,9 +142,9 @@
     "sd": {
       "help": {
         "title": "Ayuda",
-        "desc": "Copia los archivos NSP, NSZ, XCI o XCZ a tu tarjeta SD, navega hacia ellos,\nselecciona los que quires instalar y luego pulsa el botón +."
+        "desc": "Copia los archivos NSP, NSZ, XCI o XCZ a tu tarjeta SD, navega hacia ellos,\nselecciona los que quires instalar y luego pulsa el botón A."
       },
-      "top_info": "¡Selecciona los archivos que quieres instalar, y pulsa el botón +!",
+      "top_info": "¡Selecciona los archivos que quieres instalar, y pulsa el botón A!",
       "source_string": " desde la tarjeta SD",
       "delete_info": " instalado. ¿Borrarlo de la tarjeta SD?",
       "delete_info_multi": " archivos instalados con éxito. ¿Borrarlos de la tarjeta SD?",
@@ -154,9 +154,9 @@
     "hdd": {
       "help": {
         "title": "Ayuda",
-        "desc": "Conecta un SSD o disco duro USB, busca y selecciona archivos NSP, NSZ, XCI\no XCZ y luego pulsa el botón +."
+        "desc": "Conecta un SSD o disco duro USB, busca y selecciona archivos NSP, NSZ, XCI\no XCZ y luego pulsa el botón A."
       },
-      "top_info": "Selecciona los archivos que quieres instalar y luego pulsa el botón +",
+      "top_info": "Selecciona los archivos que quieres instalar y luego pulsa el botón A",
       "source_string": " desde la unidad USB",
       "delete_info": " instalado. ¿Borrarlo de la unidad USB?",
       "delete_info_multi": " archivos instalados con éxito. ¿Borrarlos de la unidad USB?",
@@ -171,7 +171,7 @@
         "desc": "Se pueden instalar archivos por USB de otros dispositivos utilizando herramientas como\nNS-USBloader en modo Tinfoil. Para enviar archivos a tu Switch, abre uno de\nestos programas en tu ordenador, selecciona tus archivos, ¡y súbelos a\ntu consola!\n\nPor desgracia, las instalaciones por USB necesitan una configuración especial en algunas\nplataformas, y puede ser bastante problemática a veces. Si no consigues hacer que funcione,\nprueba las instalaciones por red local/Internet, o copia tus archivos a la tarjeta SD y prueba la opción de «Instalar desde tarjeta SD» en el menú principal."
       },
       "top_info": "¡Conexión USB exitosa! Esperando que se envíe la lista de archivos...",
-      "top_info2": "¡Selecciona los archivos que quieres instalar por USB y pulsa el botón +!",
+      "top_info2": "¡Selecciona los archivos que quieres instalar por USB y pulsa el botón A!",
       "error": "Tiempo de espera agotado o error de transferencia USB",
       "source_string": " por USB",
       "buttons": " (Mantener) Ayuda     (Mantener) Cancelar",

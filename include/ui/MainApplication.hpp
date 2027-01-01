@@ -39,6 +39,12 @@ namespace inst::ui {
             // rest of the current frame is drawn on top of the last of them.
             void RestartFrame();
             int CreateShowDialog(const std::string& title, const std::string& content, std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon = "");
+            // The games of the server or, before one has been set up, the other sources.
+            void LoadStartPage();
+            void AskExit();
+            // For lists of files from other sources. True: select all files, or none.
+            bool AskFileMenu(const std::string& helpTitle = "", const std::string& helpText = "");
+            bool optionsFromGames = false; // Where the settings return to.
             pu::ui::Layout::Ref GetCurrentLayout() const { return this->lyt; }
             MainPage::Ref mainPage;
             netInstPage::Ref netinstPage;

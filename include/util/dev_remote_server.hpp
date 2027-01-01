@@ -10,7 +10,8 @@
 
 // Small TCP server used only by test builds (make DEV_REMOTE=1). One command per
 // connection: "NAME arguments\n", answered with "OK <bytes> <text>\n<data>" or
-// "ERR 0 <text>\n". LOAD and RECEIVE are followed by that many bytes.
+// "ERR 0 <text>\n". LOAD and RECEIVE are followed by that many bytes. A command may
+// start with "#ID ": sent again with the same ID, it is answered but not repeated.
 namespace inst::dev
 {
     struct Reply
@@ -32,8 +33,12 @@ namespace inst::dev
             // peer: the only address allowed to send commands, in network byte order.
             bool Start(std::uint16_t port, std::uint32_t peer, Command command, Load load);
             void Stop();
+            // Network calls that failed for another reason than having to wait.
+            int Errors() const { return m_errors; }
+            int LastError() const { return m_lastError; }
 
         private:
+            bool CanRetry();
             void Run();
             void Serve(int client);
             std::size_t Receive(int client, void* data, std::size_t size);
@@ -45,5 +50,9 @@ namespace inst::dev
             std::thread m_thread;
             Command m_command;
             Load m_load;
+            std::string m_lastId;
+            Reply m_lastReply;
+            std::atomic<int> m_errors{0};
+            std::atomic<int> m_lastError{0};
     };
 }

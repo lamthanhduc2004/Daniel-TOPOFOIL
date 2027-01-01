@@ -1,5 +1,6 @@
 #pragma once
 #include <pu/Plutonium>
+#include "util/theme.hpp"
 #include "ui/bottomHint.hpp"
 
 using namespace pu::ui::elm;
@@ -42,10 +43,11 @@ namespace inst::ui {
             Rectangle::Ref topRect;
             Rectangle::Ref infoRect;
             Rectangle::Ref botRect;
-            pu::ui::elm::Menu::Ref menu;
+            inst::theme::Menu::Ref menu;
             Image::Ref infoImage;
             void setButtonsText(const std::string& text);
             void drawMenuItems(bool clearItems);
             void selectTitle(int selectedIndex);
+            void activateRow();
     };
 }

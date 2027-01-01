@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <vector>
 #include "util/ftp_library.hpp"
@@ -30,6 +31,11 @@ namespace inst::ftp {
     std::vector<BundleItem> FindBundle(const std::vector<LibraryFile>& selected, const std::vector<LibraryFile>& available,
         const InstalledVersions& installed);
     bool IsIncluded(const BundleItem& item, const BundleOptions& options);
+
+    // Every game on the server. Files without a title ID may be games, so they count as well.
+    std::vector<LibraryFile> FindGames(const std::vector<LibraryFile>& available);
+    // By the title that is shown, ignoring upper and lower case.
+    void SortByTitle(std::vector<LibraryFile>& files, const std::function<std::string(const std::string& path)>& title);
 
     struct MissingFiles {
         std::vector<LibraryFile> games;   // Not installed; those added to the server last come first.

@@ -2336,7 +2336,7 @@ namespace inst::ui {
 
     void remoteInstPage::updateButtonsText() {
         if (queueAddMode) {
-            this->setButtonsText(" Select     Add to queue     Queue    / Sections     Search     View");
+            this->setButtonsText(GameListHints(" Select     Add to queue     Queue    / Sections     Search     View"));
             return;
         }
         if (this->saveVersionSelectorVisible) {
@@ -2346,13 +2346,13 @@ namespace inst::ui {
                 this->setButtonsText(" Download    / Select Version     Back");
         }
         else if (this->isSaveSyncSection())
-            this->setButtonsText(" Manage Save     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
+            this->setButtonsText(" Manage Save     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
         else if (this->isCheatsSection())
-            this->setButtonsText(" Manage Cheat     Install All     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
+            this->setButtonsText(" Manage Cheat     Install All     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
         else if (this->isInstalledSection())
-            this->setButtonsText(" Details     Refresh    / Section     Search    \xEE\x83\x85 Sort     View     Cancel");
+            this->setButtonsText(" Details     Refresh    / Section     Search    \xEE\x83\x85 Sort     View     Cancel");
         else {
-            std::string buttonsText = "inst.remote.buttons_all"_lang;
+            std::string buttonsText = GameListHints("inst.remote.buttons_all"_lang);
             buttonsText += "    \xEE\x83\x85 Sort";
             this->setButtonsText(buttonsText);
         }
@@ -4877,13 +4877,45 @@ namespace inst::ui {
         }
         if (this->handleSaveVersionSelectorInput(Down, Up, Held, Pos))
             return;
-        if (queueAddMode) {
-            if (Down & HidNpadButton_B) { instPage::showQueue(); return; }
-            if (Down & HidNpadButton_Plus) {
-                if (selectedItems.empty()) selectTitle(remoteGridMode ? remoteGridIndex : menu->GetSelectedIndex());
-                if (!selectedItems.empty()) startInstall();
+        // The buttons of the game list, turned into those that the rest of this
+        // function knows: ZR searches, Y selects all.
+        {
+            const bool installable = !this->isInstalledSection() && !this->isSaveSyncSection() && !this->isCheatsSection();
+            const int focused = this->remoteGridMode ? this->remoteGridIndex : this->menu->GetSelectedIndex();
+            const u64 pressed = Down;
+            Down &= ~(HidNpadButton_Plus | HidNpadButton_ZR);
+            if (pressed & HidNpadButton_Plus) Down |= HidNpadButton_ZR;
+            if (installable && (pressed & HidNpadButton_A)) {
+                const bool single = this->selectedItems.empty();
+                if (single) this->selectTitle(focused);
+                if (!this->selectedItems.empty()) this->startInstall();
+                // Without this, A on the next title would install both.
+                if (single && !this->queueAddMode && !this->selectedItems.empty()) {
+                    this->selectedItems.clear();
+                    this->updateRememberedSelection();
+                    if (this->remoteGridMode) this->updateRemoteGrid();
+                    else this->refreshListSelectionIcons();
+                }
                 return;
             }
+            if (installable && (pressed & HidNpadButton_Y)) {
+                this->selectTitle(focused);
+                this->updateDescriptionPanel();
+                return;
+            }
+            if (installable && (pressed & HidNpadButton_X)) {
+                Down &= ~HidNpadButton_X;
+                std::vector<std::string> options = {"Select all / none", "Refresh", "common.close"_lang};
+                // Keep the source of a running installation as it is.
+                if (this->queueAddMode) options.erase(options.begin() + 1);
+                const int answer = mainApp->CreateShowDialog("More", "", options, true);
+                if (answer == 0) Down |= HidNpadButton_Y;
+                else if (answer == 1 && !this->queueAddMode) Down |= HidNpadButton_X;
+                else return;
+            }
+        }
+        if (queueAddMode) {
+            if (Down & HidNpadButton_B) { instPage::showQueue(); return; }
             if (Down & (HidNpadButton_L | HidNpadButton_R)) {
                 const int step = Down & HidNpadButton_R ? 1 : -1;
                 for (size_t tries = 0; tries < remoteSections.size(); ++tries) {
@@ -4990,13 +5022,6 @@ namespace inst::ui {
             return;
         }
         if (this->remoteGridMode) {
-            if (Down & HidNpadButton_Plus) {
-                if (!this->isInstalledSection() && !this->isSaveSyncSection() && !this->isCheatsSection() && !this->visibleItems.empty() && this->selectedItems.empty()) {
-                    this->selectTitle(this->remoteGridIndex);
-                }
-                if (!this->isInstalledSection() && !this->isSaveSyncSection() && !this->isCheatsSection() && !this->selectedItems.empty())
-                    this->startInstall();
-            }
             if (Down & HidNpadButton_Y) {
                 if (this->isCheatsSection()) {
                     this->installAllCheats();
@@ -5309,14 +5334,6 @@ namespace inst::ui {
         }
         if (Down & HidNpadButton_X) {
             this->startRemote(true);
-        }
-        if (Down & HidNpadButton_Plus) {
-            if (!this->isInstalledSection() && !this->isSaveSyncSection() && !this->isCheatsSection()) {
-                if (this->selectedItems.empty()) {
-                    this->selectTitle(this->menu->GetSelectedIndex());
-                }
-                if (!this->selectedItems.empty()) this->startInstall();
-            }
         }
         if (!this->remoteGridMode && !this->menu->GetItems().empty()) {
             const u64 holdMask = HidNpadButton_Up | HidNpadButton_Down | HidNpadButton_StickLUp | HidNpadButton_StickRUp | HidNpadButton_StickLDown | HidNpadButton_StickRDown;

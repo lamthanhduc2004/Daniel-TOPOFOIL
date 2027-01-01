@@ -1,6 +1,7 @@
 #pragma once
 #include <chrono>
 #include <pu/Plutonium>
+#include "util/theme.hpp"
 #include "ui/bottomHint.hpp"
 
 using namespace pu::ui::elm;
@@ -51,10 +52,11 @@ namespace inst::ui {
             bool hasLastTap = false;
             int lastTapIndex = -1;
             std::chrono::steady_clock::time_point lastTapTime{};
-            pu::ui::elm::Menu::Ref menu;
+            inst::theme::Menu::Ref menu;
             Image::Ref infoImage;
             void setButtonsText(const std::string& text);
             void drawMenuItems(bool clearItems);
             void selectTitle(int selectedIndex);
+            void activateRow();
     };
 } 

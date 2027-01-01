@@ -71,7 +71,7 @@
         "alt_name": "Google 网盘文件",
         "source_string": " 通过 Google 网盘"
       },
-      "top_info": "在服务器中选择将要安装的文件，然后按  以安装！",
+      "top_info": "在服务器中选择将要安装的文件，然后按  以安装！",
       "top_info1": "正在等待连接… Switch 的 IP 地址是：",
       "failed": "远程安装失败！",
       "transfer_interput": "数据传输发生错误，检查网络连接。",
@@ -81,7 +81,7 @@
     },
     "remote": {
       "loading": "正在加载 Remote 列表...",
-      "top_info": "选择要从 Remote 安装的文件，然后按  进行安装！",
+      "top_info": "选择要从 Remote 安装的文件，然后按  进行安装！",
       "failed": "加载 Remote 失败",
       "unreachable": "无法连接到 Remote。",
       "encrypted_unsupported": "不支持加密的 Remote 响应。请在 Remote 设置中禁用“加密 Remote”。",
@@ -142,9 +142,9 @@
     "sd": {
       "help": {
         "title": "帮助",
-        "desc": "复制 NSP、NSZ、XCI 或 XCZ 文件到 SD 卡，\n浏览并选择将要安装的文件，然后按  以安装。"
+        "desc": "复制 NSP、NSZ、XCI 或 XCZ 文件到 SD 卡，\n浏览并选择将要安装的文件，然后按  以安装。"
       },
-      "top_info": "选择将要安装的文件，然后按  以安装！",
+      "top_info": "选择将要安装的文件，然后按  以安装！",
       "source_string": " 通过 SD 卡",
       "delete_info": " 安装完成！是否从 SD 卡中删除安装文件？",
       "delete_info_multi": " 文件安装成功！是否从 SD 卡中删除安装文件？",
@@ -154,9 +154,9 @@
     "hdd": {
       "help": {
         "title": "帮助",
-        "desc": "连接 USB SSD 或移动硬盘，浏览并选择 NSP、NSZ、XCI 或 XCZ 文件，然后按  安装。"
+        "desc": "连接 USB SSD 或移动硬盘，浏览并选择 NSP、NSZ、XCI 或 XCZ 文件，然后按  安装。"
       },
-      "top_info": "选择要安装的文件，然后按  进行安装！",
+      "top_info": "选择要安装的文件，然后按  进行安装！",
       "source_string": " 来自 USB 存储设备",
       "delete_info": " 已安装！是否从 USB 存储设备中删除？",
       "delete_info_multi": " 个文件安装成功！是否从 USB 存储设备中删除？",
@@ -171,7 +171,7 @@
         "desc": "可以使用下列工具通过 USB 安装文件，例如在 Tinfoil 模式下使用 NS-USBloader。\n如想向 Switch 发送文件，打开电脑或移动设备上任一工具软件，\n选择文件，然后上传到您的主机即可！\n\n不幸的是，USB 安装在一些平台上可能需要特别的设置，这可能会引发更多的问题。\n如果以上无效，试试通过局域网或网络安装，\n或者复制文件到 SD 卡并在主菜单中选择\"通过 SD 卡安装\"！"
       },
       "top_info": "USB 连接成功！正在等待发送文件列表...",
-      "top_info2": "选择将要通过 USB 安装的文件，然后按  以安装！",
+      "top_info2": "选择将要通过 USB 安装的文件，然后按  以安装！",
       "error": "USB 传输超时或失败",
       "source_string": " 通过 USB",
       "buttons": " (按住) 帮助     (按住) 取消",
