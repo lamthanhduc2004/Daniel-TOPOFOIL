@@ -328,24 +328,26 @@ namespace inst::ui {
         if (index == this->currentSide() && this->searchQuery.empty()) return;
         this->keepPartial();
         if (index == SideFiles) {
+            this->rememberFocus();
             this->openFiles();
             return;
         }
         this->enterSearch();
-        this->showNewList(index == SideGames ? NewList::All : index == SideNewGames ? NewList::Games :
-            index == SideUpdates ? NewList::Updates : NewList::Dlc);
+        const NewList list = index == SideGames ? NewList::All : index == SideNewGames ? NewList::Games :
+            index == SideUpdates ? NewList::Updates : NewList::Dlc;
+        this->showNewList(list, this->lastFocus[list]);
     }
 
     // The folder that was open last.
     void ftpPage::openFiles() {
         if (this->usingLibrary) {
-            this->openFolder(this->nearestFolder(this->searchReturnPath));
+            this->openFolder(this->nearestFolder(this->searchReturnPath), this->lastFocus[NewList::None]);
             return;
         }
         this->clearSearch();
         this->currentPath = this->searchReturnPath;
         this->entries = this->searchReturnEntries; // Kept: a queue may return to the search.
-        this->drawBrowser("");
+        this->drawBrowser(this->lastFocus[NewList::None]);
     }
 
     void ftpPage::refreshCounts() {
@@ -454,6 +456,8 @@ namespace inst::ui {
 
     // The saved list needs no network, so it opens at once and with the NAS off.
     void ftpPage::openProfile() {
+        this->allGames.clear(); // May be of another server.
+        this->lastFocus.clear();
         this->usingLibrary = inst::ftp::LibraryMatches(this->library, this->profile);
         if (!this->usingLibrary) {
             inst::ftp::Library saved;
@@ -782,7 +786,10 @@ namespace inst::ui {
     void ftpPage::runAction(Action action) {
         const std::string name = this->actionsReturnName;
         if (action == Action::Clear) this->selectedFiles.clear();
-        if (action == Action::Names) this->showTitles = !this->showTitles;
+        if (action == Action::Names) {
+            this->showTitles = !this->showTitles;
+            this->allGames.clear(); // Sorted by what is shown.
+        }
         if (action == Action::SelectAll) {
             for (const auto& entry : this->entries) {
                 const std::string path = inst::ftp::JoinPath(this->currentPath, entry.name);
@@ -939,8 +946,15 @@ namespace inst::ui {
         this->showSearch(query);
     }
 
+    void ftpPage::rememberFocus() {
+        if (!this->searchQuery.empty()) return;
+        const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
+        this->lastFocus[this->newList] = found != nullptr ? found->name : "";
+    }
+
     // Remembers the list or folder to return to.
     void ftpPage::enterSearch() {
+        this->rememberFocus();
         if (!this->searchQuery.empty()) return;
         this->searchReturnList = this->newList;
         if (this->inSearch()) return;
@@ -967,7 +981,10 @@ namespace inst::ui {
         const auto started = std::chrono::steady_clock::now();
 #endif
         std::vector<inst::ftp::LibraryFile> files;
-        if (list == NewList::All) {
+        const bool ready = list == NewList::All && this->usingLibrary && !this->allGames.empty();
+        if (ready) {
+            // Sorting thousands of titles takes up to a second while a scan is running.
+        } else if (list == NewList::All) {
             files = inst::ftp::FindGames(this->knownFiles());
             if (this->showTitles) inst::ftp::SortByTitle(files, [this](const std::string& path) { return this->titleOf(path); });
             else inst::ftp::SortByTitle(files, inst::ftp::BaseName);
@@ -990,7 +1007,7 @@ namespace inst::ui {
         }
         this->searchQuery.clear();
         this->newList = list;
-        this->searchTotal = files.size();
+        this->searchTotal = ready ? this->allGames.size() : files.size();
         this->currentPath = this->usingLibrary ? this->library.root : "/";
         const std::size_t nameStart = this->currentPath == "/" ? 1 : this->currentPath.size() + 1;
         this->entries.clear();
@@ -1003,6 +1020,8 @@ namespace inst::ui {
             entry.modified = file.modified;
             this->entries.push_back(std::move(entry));
         }
+        if (ready) this->entries = this->allGames;
+        else if (list == NewList::All && this->usingLibrary) this->allGames = this->entries;
         this->drawBrowser(selectName);
 #ifdef DEV_REMOTE
         inst::dev::Log("Showing a list of %d took %d ms", static_cast<int>(this->entries.size()), static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
@@ -1042,7 +1061,7 @@ namespace inst::ui {
     }
 
     void ftpPage::leaveSearch() {
-        if (this->searchReturnList != NewList::None) this->showNewList(this->searchReturnList);
+        if (this->searchReturnList != NewList::None) this->showNewList(this->searchReturnList, this->lastFocus[this->searchReturnList]);
         else this->openFiles();
     }
 

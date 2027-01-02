@@ -16,6 +16,9 @@ namespace inst::ui {
             void startInstall();
             void activateRow();
             void selectAll();
+            bool onFolder();
+            bool hintsForFolder = false;
+            void refreshBottomHint();
             void beginQueueAddMode();
             void endQueueAddMode();
             void onInput(u64 Down, u64 Up, u64 Held, pu::ui::Touch Pos);

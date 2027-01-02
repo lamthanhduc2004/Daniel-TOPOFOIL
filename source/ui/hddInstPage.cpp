@@ -115,7 +115,7 @@ namespace inst::ui {
     void hddInstPage::refreshBottomHint() {
         const std::string base = GameListHints(queueAddMode
             ? " Select     Add to queue     Queue"
-            : "inst.hdd.buttons"_lang);
+            : "inst.hdd.buttons"_lang, hintsForFolder);
         const std::string action = inst::config::usbHddShowHiddenFiles
             ? "inst.hdd.hide_hidden"_lang : "inst.hdd.show_hidden"_lang;
         this->butText->SetText(base + "     " + action);
@@ -272,6 +272,11 @@ namespace inst::ui {
         if (single && !this->queueAddMode && !this->selectedTitles.empty()) this->drawMenuItems(true, this->currentDir);
     }
 
+    bool hddInstPage::onFolder() {
+        return !this->menu->GetItems().empty() && !inst::util::FileRowIndex(this->menu->GetSelectedIndex(),
+            this->ourDirectories.size() + (this->currentDir != rootDir ? 1 : 0), this->ourFiles.size());
+    }
+
     void hddInstPage::selectAll() {
         std::vector<std::filesystem::path> files;
         for (const auto& file : this->ourFiles)
@@ -288,6 +293,10 @@ namespace inst::ui {
             Down |= FindBottomHintButton(this->bottomHintSegments, bottomTapX);
         }
         inst::util::playNavigationClickIfNeeded(Down);
+        if (const bool folder = this->onFolder(); folder != this->hintsForFolder) {
+            this->hintsForFolder = folder;
+            this->refreshBottomHint();
+        }
         if (Down & HidNpadButton_Minus) {
             inst::config::usbHddShowHiddenFiles = !inst::config::usbHddShowHiddenFiles;
             inst::config::setConfig();

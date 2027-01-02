@@ -155,10 +155,13 @@ namespace inst::ui {
             int currentSide() const;
             void openSide(int index);
             void openFiles();
-            void markCountsStale() { this->countsStale = true; this->countsDelay = 0; }
+            void markCountsStale() { this->countsStale = true; this->countsDelay = 0; this->allGames.clear(); }
             void refreshCounts();
             const std::string& titleOf(const std::string& path);
             std::unordered_map<std::string, std::string> titles; // By path.
+            std::vector<inst::ftp::Entry> allGames; // Of the saved list, in order. Empty when out of date.
+            std::map<NewList, std::string> lastFocus; // Where the user was in each list; None is the folder.
+            void rememberFocus();
             void goBack();
             // Folders are always rows.
             bool showsGrid() const;

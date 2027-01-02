@@ -25,7 +25,8 @@ namespace inst::ui {
     // Translated hints describe A as select, + as install, Y as select all and ZR
     // as search. This gives them the buttons of the game list: A installs, Y
     // selects, + searches and X opens a menu with the rest.
-    std::string GameListHints(const std::string& hints);
+    // On a folder, A opens it.
+    std::string GameListHints(const std::string& hints, bool onFolder = false);
     std::uint64_t FindBottomHintButton(const std::vector<BottomHintSegment>& segments, int touchX);
     bool DetectBottomHintTap(pu::ui::Touch pos, BottomHintTouchState& state, int topY, int height, int& outX);
 }

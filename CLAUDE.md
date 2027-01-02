@@ -107,7 +107,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Nút bấm theo Tinfoil**: A mở/cài, B lùi, + tìm, Y chọn nhiều file, X mở menu, ZL/ZR nhảy trang, − đổi giữa lưới ảnh bìa và danh sách. Màn hình cài chỉ cài khi bấm A ở dòng Install. Hàng chờ: Y bỏ file, + thêm game, B hỏi lại rồi mới dừng. Không dùng logo hay hình của Tinfoil.
 - **App mở vào danh sách game khi đã có máy chủ FTP** (`LoadStartPage`), nếu chưa có thì vào lưới các nguồn cũ. Lưới này giờ là "Other sources". Chỉ thoát bằng B ở danh sách Games, có hỏi lại.
 - **Mục Games gồm cả file không có mã trong tên**, không gồm update và DLC. File browser hiện đủ mọi file.
-- **Số lượng ở menu trái đếm sau khi danh sách đã hiện** (khoảng 0,3 giây). Tên game được nhớ lại sau lần tra đầu (danh sách 5.417 game: 1,3 giây lúc mở app, sau đó 0,35 giây).
+- **Số lượng ở menu trái đếm sau khi danh sách đã hiện** (khoảng 0,3 giây). Tên game được nhớ lại sau lần tra đầu (danh sách 5.417 game: 1,3 giây lúc mở app).
+- **Danh sách Games đã sắp xếp được giữ lại** (`allGames`) đến khi dữ liệu đổi, vì sắp xếp lại khi đang quét có lúc mất 2,9 giây; giờ quay lại mất 0,07–0,2 giây. Mỗi danh sách nhớ game đang chọn (`lastFocus`).
 - **Vào "Other sources" thì dừng quét**, quay lại thì quét tiếp.
 - **Các nguồn khác dùng cùng nút**: `GameListHints` đổi ký hiệu trong các câu hướng dẫn đã dịch, nên không phải sửa từng ngôn ngữ.
 - **Lưới ảnh bìa là mặc định** cho các danh sách game và kết quả tìm kiếm, lựa chọn được nhớ (`ftpGrid`). File browser luôn là danh sách.
@@ -121,7 +122,7 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
 - **`handlingInput` trong `ftpPage`** chặn việc thay danh sách khi hộp thoại đang mở, vì hộp thoại vẫn vẽ khung hình.
 
-## Tình trạng (2027-01-01)
+## Tình trạng (2027-01-02)
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
@@ -137,7 +138,7 @@ Giao diện mới, mỗi bước thử trên Switch rồi mới làm bước sau
 
 1. Nút bấm, màn hình cài, khung chọn: xong, sẽ có trong 1.6.1.
 2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cảm ứng ở menu trái, cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
-3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Chưa thử cảm ứng trên lưới. Quay lại từ tìm kiếm thường mất 0,2–0,8 giây, có một lần 2,9 giây, chưa rõ nguyên nhân.
+3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Chưa thử cảm ứng trên lưới.
 
 Kế hoạch chức năng, làm giống Tinfoil:
 

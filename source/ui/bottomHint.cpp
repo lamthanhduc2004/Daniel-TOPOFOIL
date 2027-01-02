@@ -120,7 +120,7 @@ namespace inst::ui {
         return segments;
     }
 
-    std::string GameListHints(const std::string& hints) {
+    std::string GameListHints(const std::string& hints, bool onFolder) {
         std::string select, install, search, rest;
         for (const auto& segment : splitSegments(hints)) {
             const auto buttons = extractButtons(segment);
@@ -133,7 +133,7 @@ namespace inst::ui {
             else if (button != HidNpadButton_Y && button != HidNpadButton_X) rest += "    " + segment;
         }
         if (select.empty() || install.empty()) return hints;
-        return "\uE0E0" + install + "    \uE0E3" + select + (search.empty() ? "" : "    \uE0EF" + search) + "    \uE0E2 More" + rest;
+        return "\uE0E0" + (onFolder ? " Open" : install) + "    \uE0E3" + select + (search.empty() ? "" : "    \uE0EF" + search) + "    \uE0E2 More" + rest;
     }
 
     std::uint64_t FindBottomHintButton(const std::vector<BottomHintSegment>& segments, int touchX) {

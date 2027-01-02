@@ -171,12 +171,16 @@ namespace inst::ui {
         this->drawMenuItems(false, currentDir);
     }
 
+    void sdInstPage::refreshBottomHint() {
+        butText->SetText(GameListHints(queueAddMode ? " Select     Add to queue     Queue" : "inst.sd.buttons"_lang, hintsForFolder));
+        bottomHintSegments = BuildBottomHintSegments(butText->GetText(), 10, 20);
+    }
+
     void sdInstPage::beginQueueAddMode() {
         queueSavedSelection = selectedTitles; selectedTitles.clear(); queueAddMode = true;
         touchTapActive = false; hasLastTap = false; bottomHintTouch = {};
         drawMenuItems(false, currentDir);
-        butText->SetText(GameListHints(" Select     Add to queue     Queue"));
-        bottomHintSegments = BuildBottomHintSegments(butText->GetText(), 10, 20);
+        refreshBottomHint();
         mainApp->LoadLayout(mainApp->sdinstPage);
     }
 
@@ -184,8 +188,7 @@ namespace inst::ui {
         if (!queueAddMode) return;
         queueAddMode = false; selectedTitles = std::move(queueSavedSelection);
         touchTapActive = false; hasLastTap = false; bottomHintTouch = {};
-        butText->SetText(GameListHints("inst.sd.buttons"_lang));
-        bottomHintSegments = BuildBottomHintSegments(butText->GetText(), 10, 20);
+        refreshBottomHint();
     }
 
     void sdInstPage::startInstall() {
@@ -221,6 +224,11 @@ namespace inst::ui {
         if (single && !this->queueAddMode && !this->selectedTitles.empty()) this->drawMenuItems(true, this->currentDir);
     }
 
+    bool sdInstPage::onFolder() {
+        return !this->menu->GetItems().empty() && !inst::util::FileRowIndex(this->menu->GetSelectedIndex(),
+            this->ourDirectories.size() + (this->currentDir != "sdmc:/" ? 1 : 0), this->ourFiles.size());
+    }
+
     void sdInstPage::selectAll() {
         std::vector<std::filesystem::path> files;
         for (const auto& file : this->ourFiles)
@@ -237,6 +245,10 @@ namespace inst::ui {
             Down |= FindBottomHintButton(this->bottomHintSegments, bottomTapX);
         }
         inst::util::playNavigationClickIfNeeded(Down);
+        if (const bool folder = this->onFolder(); folder != this->hintsForFolder) {
+            this->hintsForFolder = folder;
+            this->refreshBottomHint();
+        }
         if (queueAddMode && (Down & HidNpadButton_B)) { instPage::showQueue(); return; }
 
         if (!Pos.IsEmpty()) {
