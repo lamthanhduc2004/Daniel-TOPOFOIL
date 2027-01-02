@@ -97,6 +97,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Giữ bộ đệm mạng mặc định.** Bộ đệm lớn không làm FTP nhanh hơn. Tốc độ tuỳ Wi-Fi: đã đo từ 7,5 (Tinfoil cũng vậy) đến 13,6 MB/s.
 - **"Reinstall" tải lại thật, nhưng chỉ thay từng file khi bản mới đã tải xong**, nên huỷ giữa chừng không làm hỏng game. Lựa chọn này không được nhớ.
 - **Hàng chờ được lưu sau mỗi thay đổi**, file đang cài vẫn nằm trong đó đến khi xong. Mỗi file nhớ nơi cài và Reinstall của nó. Chỉ lưu cho một máy chủ.
+- **Mất kết nối thì thử lại sau 2, 5 và 10 giây, rồi hỏi; không ai trả lời thì 30 giây sau tự thử lại**, để hàng chờ chạy qua đêm không dừng vì router khởi động lại. Không có dữ liệu quá 4 giây thì màn hình cài báo đang chờ. Sau lần nối lại đầu tiên, app chờ máy chủ im lặng tới 45 giây thay vì 20.
+- **Kết quả tìm kiếm xếp game trước, rồi update và DLC của nó** (`groupByGame`).
 - **File lỗi không dừng hàng chờ**; cuối cùng mới hỏi thử lại, giữ lại hay bỏ.
 - **New games/Updates/DLC (menu bên trái) dùng chung màn hình với tìm kiếm.** So theo mã và phiên bản trong tên file, nên file không có mã thì không hiện. Game mới xếp theo ngày file trên NAS.
 - **Gọi `RestartFrame()` sau khi vẽ khung hình từ trong `onInput`** (hộp thoại, màn hình cài), nếu không khung cũ bị in chồng.
@@ -136,7 +138,11 @@ Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
 Cũng đã xác nhận: tự cập nhật từ 1.5.1 lên 1.6.0 qua bản phát hành trên GitHub.
 
-Chưa được xác nhận trên Switch: huỷ khi đang tải bản cập nhật app, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
+Cũng đã xác nhận: cài game 4,2 GB (một phần dữ liệu 4.269 MB) kèm update 2,4 GB; mất mạng giả lập 10, 30, 60, 65 và 80 giây khi đang cài thì đều tải tiếp được (lần 60 giây cài đến hết, file đủ); huỷ khi đang tải bản cập nhật app. Mất mạng được giả lập bằng lệnh `offline` của bản thử.
+
+Chủ dự án đã tự thử và thấy ổn: bản thường với giao diện mới và cảm ứng bằng tay, tắt Wi-Fi thật khi đang cài, mở game đã cài.
+
+Chưa được xác nhận trên Switch: chạy liên tục nhiều giờ. FTPS chưa được thử ở đâu cả.
 
 Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần khi bản thử khởi động lại. Mã này là hết bộ nhớ cho các kết nối tới `ssl`; app không đóng chúng khi thoát. Đã sửa (`inst::curl::Stop`) và đo trên Switch: số `free handles at start` của lệnh `ping` không giảm sau mỗi lần `load`; lệnh `leak` cố ý không đóng thì giảm 4. Nếu số này lại giảm dần thì có dịch vụ khác chưa được đóng.
 
@@ -146,9 +152,9 @@ Thêm game bằng nút + khi đang cài không qua màn hình cài, mà dùng l�
 
 Giao diện mới, mỗi bước thử trên Switch rồi mới làm bước sau:
 
-1. Nút bấm, màn hình cài, khung chọn: xong, sẽ có trong 1.6.1.
+1. Nút bấm, màn hình cài, khung chọn: xong, có từ 1.6.1.
 2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
-3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Cảm ứng ở lưới, danh sách và menu trái đã thử bằng lệnh `touch`; chưa thử lại bằng tay.
+3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Cảm ứng ở lưới, danh sách và menu trái đã thử bằng lệnh `touch` và bằng tay.
 4. Màu mới (nền xanh tím, khung bo góc, màu nhấn ngọc và vàng), logo mới, hộp thoại tối: xong, đã xem trên Switch. Chưa xem: các trang USB, LAN, Remote.
 
 Kế hoạch chức năng, làm giống Tinfoil:

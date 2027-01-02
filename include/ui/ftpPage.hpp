@@ -197,6 +197,7 @@ namespace inst::ui {
             void offerQueue();
             std::vector<inst::ftp::LibraryFile> knownFiles() const;
             void startSearch();
+            static void groupByGame(std::vector<inst::ftp::Entry>& found);
             void showSearch(const std::string& query, const std::string& selectName = "");
             void leaveSearch();
             bool inSearch() const { return !this->searchQuery.empty() || this->newList != NewList::None; }

@@ -21,7 +21,12 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <arpa/inet.h>
+#include <cerrno>
 #include <netinet/in.h>
+#include <poll.h>
+#include <set>
+#include <sys/socket.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <switch.h>
@@ -35,12 +40,17 @@ extern "C" {
     void __real_SDL_RenderPresent(SDL_Renderer* renderer);
     Result __real_swkbdShow(SwkbdConfig* config, char* out, size_t size);
     size_t __real_hidGetTouchScreenStates(HidTouchScreenState* states, size_t count);
+    ssize_t __real_recv(int socket, void* data, size_t size, int flags);
+    ssize_t __real_send(int socket, const void* data, size_t size, int flags);
+    int __real_poll(struct pollfd* list, nfds_t count, int timeout);
+    int __real_connect(int socket, const struct sockaddr* address, socklen_t size);
 }
 
 namespace inst::dev
 {
     std::atomic<std::uint64_t> pretendInstalled{0};
     std::atomic<bool> stopBeforeInstall{false};
+    std::string pretendVersion;
 
     namespace {
         constexpr std::uint16_t kPort = 28780;
@@ -121,6 +131,36 @@ namespace inst::dev
             for (const int value : {y, toY}) if (value < 0 || value > 719) return {false, "Y is 0 to 719", {}};
             if (frames < 1 || frames > 600) return {false, "Touch for 1 to 600 frames", {}};
             return HoldFor(frames, [=] { g_touch = {true, x, y, toX, toY, frames}; });
+        }
+
+        // A lost network, for everything but the control connection.
+        std::atomic<std::int64_t> g_offlineUntil{0};
+        std::atomic<bool> g_offlineBreaks{false}; // Connections do not survive it.
+        std::set<int> g_broken; // Under g_mutex.
+
+        std::int64_t Now() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - g_started).count(); }
+
+        bool IsControl(int socket)
+        {
+            sockaddr_in own{};
+            socklen_t size = sizeof(own);
+            return getsockname(socket, reinterpret_cast<sockaddr*>(&own), &size) == 0 && ntohs(own.sin_port) == kPort;
+        }
+
+        bool IsOffline(int socket)
+        {
+            if (Now() >= g_offlineUntil || IsControl(socket)) return false;
+            if (g_offlineBreaks) {
+                std::lock_guard lock(g_mutex);
+                g_broken.insert(socket);
+            }
+            return true;
+        }
+
+        bool IsBroken(int socket)
+        {
+            std::lock_guard lock(g_mutex);
+            return g_broken.count(socket) != 0;
         }
 
         int g_freeHandles = 0;
@@ -230,6 +270,19 @@ namespace inst::dev
             }
             if (name == "UDP") return TestUdp(arguments);
             if (name == "WRITE") return TestWrite(arguments);
+            if (name == "OFFLINE") {
+                // SECONDS [break]
+                const int seconds = std::atoi(arguments.c_str());
+                if (seconds < 1 || seconds > 600) return {false, "For 1 to 600 seconds", {}};
+                g_offlineBreaks = arguments.find("break") != std::string::npos;
+                g_offlineUntil = Now() + seconds * 1000;
+                Log("offline for %d s%s", seconds, g_offlineBreaks ? ", connections break" : "");
+                return {true, arguments, {}};
+            }
+            if (name == "VERSION") {
+                pretendVersion = arguments;
+                return {true, arguments, {}};
+            }
             if (name == "CONTENT") return CheckContent(arguments);
             if (name == "DRYRUN") {
                 stopBeforeInstall = arguments != "off";
@@ -376,6 +429,45 @@ namespace inst::dev
         g_log.emplace_back(text);
         if (g_log.size() > kLogLines) g_log.pop_front();
     }
+}
+
+extern "C" ssize_t __wrap_recv(int socket, void* data, size_t size, int flags)
+{
+    using namespace inst::dev;
+    if (IsOffline(socket)) { errno = EAGAIN; return -1; }
+    if (IsBroken(socket)) { errno = ECONNRESET; return -1; }
+    return __real_recv(socket, data, size, flags);
+}
+
+extern "C" ssize_t __wrap_send(int socket, const void* data, size_t size, int flags)
+{
+    using namespace inst::dev;
+    if (IsOffline(socket)) { errno = EAGAIN; return -1; }
+    if (IsBroken(socket)) { errno = ECONNRESET; return -1; }
+    return __real_send(socket, data, size, flags);
+}
+
+extern "C" int __wrap_connect(int socket, const struct sockaddr* address, socklen_t size)
+{
+    using namespace inst::dev;
+    {
+        std::lock_guard lock(g_mutex);
+        g_broken.erase(socket); // The number is used again.
+    }
+    if (Now() < g_offlineUntil) { errno = ENETUNREACH; return -1; }
+    return __real_connect(socket, address, size);
+}
+
+extern "C" int __wrap_poll(struct pollfd* list, nfds_t count, int timeout)
+{
+    using namespace inst::dev;
+    bool offline = false;
+    for (nfds_t i = 0; i < count; i++) offline = (list[i].fd >= 0 && IsOffline(list[i].fd)) || offline;
+    if (!offline) return __real_poll(list, count, timeout);
+    // Nothing arrives.
+    for (nfds_t i = 0; i < count; i++) list[i].revents = 0;
+    std::this_thread::sleep_for(std::chrono::milliseconds(timeout < 0 ? 100 : std::min(timeout, 1000)));
+    return 0;
 }
 
 extern "C" void __wrap_padUpdate(PadState* pad)

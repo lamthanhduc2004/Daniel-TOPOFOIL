@@ -1049,6 +1049,23 @@ namespace inst::ui {
 #endif
     }
 
+    // A game first, followed by its update and DLC. File names mix them.
+    void ftpPage::groupByGame(std::vector<inst::ftp::Entry>& found) {
+        struct Keyed { std::string game; int kind; inst::ftp::Entry entry; };
+        std::vector<Keyed> keyed;
+        keyed.reserve(found.size());
+        for (auto& entry : found) {
+            const auto id = inst::ftp::IdentifyPackage(entry.name);
+            inst::offline::TitleMetadata game;
+            if (id.baseTitleId == 0 || !inst::offline::TryGetMetadata(id.baseTitleId, game) || game.name.empty()) game.name = ftpInstStuff::packageTitle(entry.name);
+            for (char& c : game.name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            const int kind = id.kind == inst::ftp::PackageKind::Update ? 1 : id.kind == inst::ftp::PackageKind::Dlc ? 2 : 0;
+            keyed.push_back({std::move(game.name), kind, std::move(entry)});
+        }
+        std::stable_sort(keyed.begin(), keyed.end(), [](const Keyed& a, const Keyed& b) { return a.game != b.game ? a.game < b.game : a.kind < b.kind; });
+        for (std::size_t i = 0; i < found.size(); i++) found[i] = std::move(keyed[i].entry);
+    }
+
     void ftpPage::showSearch(const std::string& query, const std::string& selectName) {
         this->newList = NewList::None;
         this->searchQuery = query;
@@ -1056,6 +1073,7 @@ namespace inst::ui {
         if (this->usingLibrary) {
             this->currentPath = this->library.root;
             this->entries = inst::ftp::SearchLibrary(this->library, query, ftpInstStuff::packageTitle, kMaxSearchResults, this->searchTotal);
+            groupByGame(this->entries);
             this->drawBrowser(selectName);
             return;
         }
@@ -1076,6 +1094,7 @@ namespace inst::ui {
         this->entries = inst::ftp::SearchLibrary(folders, query, ftpInstStuff::packageTitle, kMaxSearchResults, this->searchTotal);
         for (auto& entry : this->entries) entry.isDirectory = true;
         auto found = inst::ftp::SearchLibrary(files, query, ftpInstStuff::packageTitle, kMaxSearchResults, fileTotal);
+        groupByGame(found);
         this->entries.insert(this->entries.end(), found.begin(), found.end());
         this->searchTotal += fileTotal;
         this->drawBrowser(selectName);

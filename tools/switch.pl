@@ -21,6 +21,8 @@
 #   https URL            downloads with a certificate check, as app updates do; shows the SHA-256
 #   leak                 does not close the ssl service this time; see "free handles" of ping
 #   pretend TITLE_ID     lists updates and DLC as if this game were installed
+#   offline SECONDS [break]  no network, except for these commands; "break" ends the connections
+#   version X.Y.Z        the app believes to have this version, to test updating
 #   queue [missing]      files waiting; "missing" adds one that does not exist
 #   content TITLE_ID     whether the files of an installed game are all there
 #   network [KB KB N]    receive buffer, its maximum, efficiency; applies after load
@@ -202,7 +204,7 @@ sub run {
         print +(request(uc $name))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|dryrun|https)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|offline|version|dryrun|https)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

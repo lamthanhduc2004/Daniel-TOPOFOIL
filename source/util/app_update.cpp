@@ -11,6 +11,7 @@
 #include <vector>
 #include "util/config.hpp"
 #include "util/curl.hpp"
+#include "util/dev_remote.hpp"
 
 extern "C" {
     extern int __system_argc;
@@ -139,7 +140,11 @@ namespace inst::update {
         if (!error.empty()) return Result::Failed;
         const auto release = ParseRelease(answer, inst::config::updateRepo);
         if (!release) return Result::Failed;
-        if (!IsNewer(release->version, inst::config::appVersion)) return Result::Current;
+        std::string own = inst::config::appVersion;
+#ifdef DEV_REMOTE
+        if (!inst::dev::pretendVersion.empty()) own = inst::dev::pretendVersion;
+#endif
+        if (!IsNewer(release->version, own)) return Result::Current;
         std::lock_guard lock(g_mutex);
         g_found = release;
         return Result::Found;

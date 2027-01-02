@@ -1252,6 +1252,13 @@ namespace inst::ui {
                     (Pos.Y <= (this->menu->GetProcessedY() + this->menu->GetHeight()));
                 const bool inSideNav = !this->remoteListVisible && this->getSectionFromTouch(Pos.X, Pos.Y) >= 0;
                 this->touchRegion = inSideNav ? 1 : (inMenu ? 2 : 0);
+                // While the sections have the focus, the selected row is locked, so
+                // lifting the finger would change that row, not the touched one.
+                if (this->touchRegion == 2 && this->tabsFocused) {
+                    this->tabsFocused = false;
+                    this->restoreSelectedSectionMenuIndex();
+                    this->setSectionNavText();
+                }
             } else {
                 int dx = Pos.X - this->touchStartX;
                 int dy = Pos.Y - this->touchStartY;
@@ -1270,9 +1277,6 @@ namespace inst::ui {
                         this->setSectionNavText();
                     }
                 } else if (this->touchRegion == 2) {
-                    this->tabsFocused = false;
-                    this->restoreSelectedSectionMenuIndex();
-                    this->setSectionNavText();
                     touchSelect = true;
                 }
             }

@@ -53,7 +53,7 @@ INCLUDES	:=	include include/ui include/data include/install include/nx include/n
 				$(PLUTONIUM_INCLUDE_SWITCH) $(PLUTONIUM_INCLUDE_OUTPUT) $(PLUTONIUM_INCLUDE_SOURCE) external/libhaze/include
 APP_TITLE	:=	CYBER-TOPOFOIL
 APP_AUTHOR	:=	luketanti
-APP_VERSION	:=	1.6.0
+APP_VERSION	:=	1.6.1
 GIT_COMMIT	:=	$(shell if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then git rev-parse --short=8 HEAD 2>/dev/null; elif [ -n "$$GITHUB_SHA" ]; then printf "%s" "$$GITHUB_SHA" | cut -c1-8; else echo nogit; fi)
 GIT_STATUS	:=	$(shell if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then if git diff --quiet --ignore-submodules HEAD -- 2>/dev/null && git diff --cached --quiet --ignore-submodules HEAD -- 2>/dev/null; then echo clean; else echo dirty; fi; elif [ -n "$$GITHUB_ACTIONS" ]; then echo clean; else echo nogit; fi)
 ifeq ($(RELEASE),1)
@@ -115,7 +115,7 @@ LDFLAGS	+=	-Wl,--gc-sections
 endif
 
 ifeq ($(DEV_REMOTE),1)
-LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow -Wl,--wrap=hidGetTouchScreenStates
+LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow -Wl,--wrap=hidGetTouchScreenStates -Wl,--wrap=recv -Wl,--wrap=send -Wl,--wrap=poll -Wl,--wrap=connect
 endif
 
 LIBS	:=  `curl-config --libs` # Networking

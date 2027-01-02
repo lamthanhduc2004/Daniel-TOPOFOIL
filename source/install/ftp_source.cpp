@@ -28,8 +28,17 @@ namespace tin::install
             };
             control.confirmRetry = [](const inst::ftp::Status&) {
                 inst::ui::instPage::wakeScreen();
-                return inst::ui::mainApp->CreateShowDialog("inst.net.retry.title"_lang, "inst.net.retry.desc"_lang,
-                    {"inst.net.retry.yes"_lang, "inst.net.retry.no"_lang}, true) == 0;
+                // A long queue runs unattended, so it must survive a router that restarts.
+                const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+                std::atomic<bool> unanswered{false};
+                const int answer = inst::ui::mainApp->CreateShowDialog("inst.net.retry.title"_lang,
+                    "inst.net.retry.desc"_lang + "\nWithout an answer, it tries again after 30 seconds.",
+                    {"inst.net.retry.yes"_lang, "inst.net.retry.no"_lang}, true, "", [&] {
+                        if (std::chrono::steady_clock::now() < until) return false;
+                        unanswered = true;
+                        return true;
+                    });
+                return answer == 0 || unanswered;
             };
             return control;
         }
@@ -63,9 +72,19 @@ namespace tin::install
                     m_writeSpeed = before <= 0.0 ? bytes / seconds : before * 0.7 + bytes / seconds * 0.3;
                 }
 
+                // Called by the writing thread. The last speed would stay on the screen.
+                void Waiting()
+                {
+                    if (m_stalled || Clock::now() - m_lastData.load() < std::chrono::seconds(4)) return;
+                    m_stalled = true;
+                    inst::ui::instPage::setProgressDetailText("No data from the server, waiting...");
+                }
+
                 void Downloading()
                 {
                     const auto now = Clock::now();
+                    m_lastData = now;
+                    m_stalled = false;
                     const double seconds = std::chrono::duration<double>(now - m_last).count();
                     if (seconds < 0.5) return;
                     const double done = static_cast<double>(m_writer.GetSizeBuffered());
@@ -109,6 +128,8 @@ namespace tin::install
                 double m_lastDone = 0.0;
                 double m_speed = 0.0;
                 std::atomic<double> m_writeSpeed{0.0};
+                std::atomic<Clock::time_point> m_lastData{Clock::now()};
+                std::atomic<bool> m_stalled{false};
         };
     }
 
@@ -139,6 +160,7 @@ namespace tin::install
             try {
                 while (!stop && !writer.IsPlaceholderComplete()) {
                     if (!writer.CanWriteSegmentToPlaceholder()) {
+                        if (!writer.IsBufferDataComplete()) progress.Waiting();
                         pause();
                         continue;
                     }
