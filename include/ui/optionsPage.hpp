@@ -12,6 +12,8 @@ namespace inst::ui {
     class optionsPage : public pu::ui::Layout
     {
         public:
+            // Another page may have changed a setting since it was last shown.
+            void show(bool fromGames);
             optionsPage();
             ~optionsPage();
             void stopDiscoveryWorker();

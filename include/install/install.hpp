@@ -67,6 +67,8 @@ namespace tin::install
             bool IsSessionInstalledNca(const NcmContentId& ncaId) const;
             void TrackSessionInstalledNca(const NcmContentId& ncaId);
             void CleanupSessionInstalledNcas();
+            // Throws unless the user wants to install the file anyway.
+            void AskInvalidSignature(const NcmContentId& ncaId);
             void LeaveOutExtras(std::vector<std::tuple<nx::ncm::ContentMeta, NcmContentInfo>>& titles);
 
             virtual void InstallContentMetaRecords(tin::data::ByteBuffer& installContentMetaBuf, int i);

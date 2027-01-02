@@ -26,9 +26,14 @@ SOFTWARE.
 #include <cstring>
 #include <memory>
 #include <algorithm>
+#include <filesystem>
+#include <thread>
 #include "util/error.hpp"
 #include "util/install_diagnostics.hpp"
 #include "ui/instPage.hpp"
+#include "ui/MainApplication.hpp"
+#include "util/lang.hpp"
+#include "util/util.hpp"
 
 #include "nx/ncm.hpp"
 #include "util/config.hpp"
@@ -37,6 +42,8 @@ SOFTWARE.
 
 // TODO: Check NCA files are present
 // TODO: Check tik/cert is present
+namespace inst::ui { extern MainApplication *mainApp; }
+
 namespace tin::install
 {
     Install::Install(NcmStorageId destStorageId, bool ignoreReqFirmVersion) :
@@ -66,6 +73,28 @@ namespace tin::install
     {
         if (!IsSessionInstalledNca(ncaId))
             m_sessionInstalledNcas.push_back(ncaId);
+    }
+
+    void Install::AskInvalidSignature(const NcmContentId& ncaId)
+    {
+        std::string audioPath = inst::config::soundEnabled ? "romfs:/audio/bark.wav" : "";
+        if (std::filesystem::exists(inst::config::appDir + "/bark.wav")) audioPath = inst::config::appDir + "/bark.wav";
+        std::thread audioThread(inst::util::playAudio, audioPath);
+        const int answer = inst::ui::mainApp->CreateShowDialog("inst.nca_verify.title"_lang,
+            "inst.nca_verify.desc"_lang + "\n\n\"Always install\" stops asking. It can be turned back on in Options.",
+            {"common.cancel"_lang, "Only this file", "Always install"}, false);
+        audioThread.join();
+        if (answer != 1 && answer != 2)
+            THROW_FORMAT(("inst.nca_verify.error"_lang + tin::util::GetNcaIdString(ncaId)).c_str());
+        m_declinedValidation = true;
+        if (answer == 2) {
+            // The same as unticking "Verify NCA signatures" in the settings.
+            inst::ui::mainApp->RunOnUiThread([] {
+                inst::config::validateNCAs = false;
+                inst::config::setConfig();
+            });
+        }
+        inst::diag::NoteStep(answer == 2 ? "NCA verify: turned off by the user" : "NCA verify: user bypass enabled for remaining NCAs", false);
     }
 
     void Install::CleanupSessionInstalledNcas()

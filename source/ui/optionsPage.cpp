@@ -702,6 +702,12 @@ namespace inst::ui {
         if (resetSelection) this->menu->SetSelectedIndex(0);
     }
 
+    void optionsPage::show(bool fromGames) {
+        mainApp->optionsFromGames = fromGames;
+        if (!this->themeListVisible) this->setSelectedSectionAndRefresh(this->selectedSection);
+        mainApp->LoadLayout(mainApp->optionspage);
+    }
+
     void optionsPage::ShowThemePicker() {
         this->selectedSection = 2;
         this->openThemeList();

@@ -681,8 +681,7 @@ namespace inst::ui {
     }
 
     void MainPage::settingsMenuItem_Click() {
-        mainApp->optionsFromGames = false;
-        mainApp->LoadLayout(mainApp->optionspage);
+        mainApp->optionspage->show(false);
     }
 
     void MainPage::updateMainGridSelection() {

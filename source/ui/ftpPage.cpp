@@ -329,8 +329,7 @@ namespace inst::ui {
                 return;
             }
             if (index == SideOptions) {
-                mainApp->optionsFromGames = true;
-                mainApp->LoadLayout(mainApp->optionspage);
+                mainApp->optionspage->show(true);
                 return;
             }
             // Leave the network to the other source; see pollScan.

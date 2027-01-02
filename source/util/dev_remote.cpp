@@ -50,6 +50,7 @@ namespace inst::dev
 {
     std::atomic<std::uint64_t> pretendInstalled{0};
     std::atomic<bool> stopBeforeInstall{false};
+    std::atomic<bool> pretendUnsigned{false};
     std::string pretendVersion;
 
     namespace {
@@ -314,6 +315,10 @@ namespace inst::dev
             if (name == "LEAK") {
                 inst::curl::leakOnStop = true;
                 return {};
+            }
+            if (name == "UNSIGNED") {
+                pretendUnsigned = arguments != "off";
+                return {true, std::string(inst::config::validateNCAs ? "signatures are checked" : "signatures are not checked"), {}};
             }
             if (name == "PRETEND") {
                 pretendInstalled = std::strtoull(arguments.c_str(), nullptr, 16);

@@ -99,6 +99,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Hàng chờ được lưu sau mỗi thay đổi**, file đang cài vẫn nằm trong đó đến khi xong. Mỗi file nhớ nơi cài và Reinstall của nó. Chỉ lưu cho một máy chủ.
 - **Mất kết nối thì thử lại sau 2, 5 và 10 giây, rồi hỏi; không ai trả lời thì 30 giây sau tự thử lại**, để hàng chờ chạy qua đêm không dừng vì router khởi động lại. Không có dữ liệu quá 4 giây thì màn hình cài báo đang chờ. Sau lần nối lại đầu tiên, app chờ máy chủ im lặng tới 45 giây thay vì 20.
 - **Kết quả tìm kiếm xếp game trước, rồi update và DLC của nó** (`groupByGame`).
+- **Hộp cảnh báo chữ ký NCA có nút "Always install"** (`AskInvalidSignature` trong `install.cpp`, dùng chung cho NSP và XCI): nó tắt luôn "Verify NCA signatures" trong Options, giống mục Unsigned Code của Tinfoil. Con trỏ đứng sẵn ở Cancel. Trang Options đọc lại cài đặt mỗi lần mở (`optionsPage::show`). Lệnh `unsigned` của bản thử giả lập chữ ký sai.
+- **Bản thử hỏi cài tiếp hàng chờ khi mở**: chụp màn hình trước khi bấm A, nếu không sẽ cài nhầm file chủ dự án để lại.
 - **File lỗi không dừng hàng chờ**; cuối cùng mới hỏi thử lại, giữ lại hay bỏ.
 - **New games/Updates/DLC (menu bên trái) dùng chung màn hình với tìm kiếm.** So theo mã và phiên bản trong tên file, nên file không có mã thì không hiện. Game mới xếp theo ngày file trên NAS.
 - **Gọi `RestartFrame()` sau khi vẽ khung hình từ trong `onInput`** (hộp thoại, màn hình cài), nếu không khung cũ bị in chồng.
