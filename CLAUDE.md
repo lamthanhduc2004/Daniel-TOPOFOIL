@@ -114,6 +114,7 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Lưới ảnh bìa là mặc định** cho các danh sách game và kết quả tìm kiếm, lựa chọn được nhớ (`ftpGrid`). File browser luôn là danh sách.
 - **Lưới chỉ nạp ảnh đang thấy, mỗi khung hình một ảnh** (khoảng 5 ms), và giữ 72 ảnh gần nhất. Khi hiện lưới thì không dựng các dòng của danh sách.
 - **Giữ nút hướng thì cuộn liên tục** ở trang game (`HeldRepeat`), dừng ở hai đầu. Plutonium chỉ nhận lúc vừa bấm.
+- **Cảm ứng ở trang game**: chạm game khác thì chọn nó, chạm game đang chọn thì mở, giữ 0,5 giây thì đánh dấu như nút Y, kéo để cuộn (`DragScroll`). Danh sách cuộn từng dòng vì Plutonium không cho đặt dòng đầu. Lệnh `touch` của bản thử giả lập ngón tay.
 - **A cài các file đã chọn, nếu có**, nên lựa chọn bị xoá khi bắt đầu cài. File chưa cài được đã nằm trong hàng chờ.
 - **Khung quanh dòng đang chọn và ô đánh dấu do `inst::theme::Menu` tự vẽ**, không đổi biểu tượng, nên không phải dựng lại danh sách.
 - **Trong bản thử, máy tính đóng kết nối trước, không phải Switch.** Bên đóng trước còn giữ kết nối một lúc; Switch hết chỗ sau khoảng 30 lệnh và từ chối các lệnh tiếp theo.
@@ -137,8 +138,8 @@ Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần 
 Giao diện mới, mỗi bước thử trên Switch rồi mới làm bước sau:
 
 1. Nút bấm, màn hình cài, khung chọn: xong, sẽ có trong 1.6.1.
-2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cảm ứng ở menu trái, cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
-3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Chưa thử cảm ứng trên lưới.
+2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
+3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Cảm ứng ở lưới, danh sách và menu trái đã thử bằng lệnh `touch`; chưa thử lại bằng tay.
 
 Kế hoạch chức năng, làm giống Tinfoil:
 

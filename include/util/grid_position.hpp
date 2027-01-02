@@ -39,6 +39,13 @@ namespace inst::util {
             top = std::clamp(top + direction * rows, 0, std::max(0, rowCount() - rows));
             Select(row * columns + index % columns);
         }
+        // Scrolls without moving the focus, as long as it stays on screen.
+        void ScrollTo(int row) {
+            if (count == 0) return;
+            top = std::clamp(row, 0, MaxTopRow());
+            index = std::min(std::clamp(index / columns, top, top + rows - 1) * columns + index % columns, count - 1);
+        }
+        int MaxTopRow() const { return std::max(0, rowCount() - rows); }
         int Count() const { return count; }
         int Index() const { return index; }
         int FirstVisible() const { return top * columns; }

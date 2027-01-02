@@ -145,8 +145,9 @@ namespace inst::ui {
             bool touchTapMoved = false;
             int touchTapStartX = 0;
             int touchTapStartY = 0;
-            int lastTapIndex = -1;
-            std::chrono::steady_clock::time_point lastTapTime{};
+            std::chrono::steady_clock::time_point touchTapSince{};
+            int touchTapFocus = -1; // What was focused before the touch.
+            void toggleFocused();
 
             void start();
             void setSideVisible(bool visible);

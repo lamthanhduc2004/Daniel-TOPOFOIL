@@ -1,3 +1,4 @@
+#include "util/drag_scroll.hpp"
 #include "util/grid_position.hpp"
 #include "util/held_repeat.hpp"
 
@@ -58,6 +59,37 @@ int main()
     Check(grid.MoveRow(-1, false) && grid.Index() == 32, "and moves elsewhere");
     grid.Reset(40, 35);
     Check(grid.MoveRow(1, false) && grid.Index() == 39, "into the shorter last row");
+
+    grid.Reset(40, 8);
+    grid.ScrollTo(1);
+    Check(grid.Index() == 8 && grid.TopRow() == 1, "scrolling leaves the focus");
+    grid.ScrollTo(3);
+    Check(grid.Index() == 20 && grid.TopRow() == 3, "which stays on screen");
+    grid.ScrollTo(9);
+    Check(grid.Index() == 26 && grid.TopRow() == 4, "scrolling ends at the last row");
+    grid.Select(39);
+    grid.ScrollTo(0);
+    Check(grid.Index() == 15 && grid.TopRow() == 0, "and at the first");
+
+    inst::util::DragScroll drag;
+    drag.Update(true, 300, true);
+    Check(drag.Update(true, 315, true) == 0 && drag.Update(false, 0, false) == 0 && !drag.Moving(), "a trembling finger taps");
+    drag.Update(true, 300, true);
+    drag.Update(true, 270, true);
+    Check(drag.Dragging() && drag.Update(true, 240, true) == 30, "the content follows the finger");
+    for (int y = 210; y > 100; y -= 30) drag.Update(true, y, true);
+    double far = 0;
+    int frames = 0;
+    for (; frames < 1000 && (frames == 0 || drag.Moving()); frames++) far += drag.Update(false, 0, false);
+    Check(far > 200 && far < 1000 && frames < 200, "runs on and stops by itself");
+    drag.Update(true, 300, false);
+    Check(drag.Update(true, 100, true) == 0 && !drag.Moving(), "a touch from elsewhere does not scroll");
+    drag.Update(false, 0, false);
+    drag.Update(true, 300, true);
+    drag.Update(true, 200, true);
+    drag.Update(true, 100, true);
+    drag.Stop();
+    Check(!drag.Moving() && drag.Update(true, 50, true) == 0, "stopped until the next touch");
 
     inst::util::HeldRepeat repeat;
     Check(repeat.Update(2, 2, 0) == 0 && repeat.Update(0, 2, 300) == 0, "a short press counts once");

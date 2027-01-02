@@ -115,7 +115,7 @@ LDFLAGS	+=	-Wl,--gc-sections
 endif
 
 ifeq ($(DEV_REMOTE),1)
-LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow
+LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow -Wl,--wrap=hidGetTouchScreenStates
 endif
 
 LIBS	:=  `curl-config --libs` # Networking

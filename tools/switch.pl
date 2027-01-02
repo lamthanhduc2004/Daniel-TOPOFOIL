@@ -5,6 +5,7 @@
 #   load                 replace the running app with the newest build and restart it
 #   press DOWN DOWN A    press buttons one after another (DOWN*5 repeats)
 #   hold DOWN 60         hold a button for that many frames (60 = 1 second)
+#   touch X Y [FRAMES [X2 Y2]]  a finger on the 1280x720 screen, which can move
 #   text WORDS           answer for the next time the app opens the keyboard
 #   shot FILE.png        screenshot of the app
 #   log | ping | quit
@@ -184,6 +185,8 @@ sub run {
         }
     } elsif ($name eq 'hold') {
         request('PRESS ' . uc($rest[0]) . ' ' . ($rest[1] || 60));
+    } elsif ($name eq 'touch') {
+        request("TOUCH @rest");
     } elsif ($name eq 'text') {
         request("TEXT @rest");
     } elsif ($name eq 'shot') {

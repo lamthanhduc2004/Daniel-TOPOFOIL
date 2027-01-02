@@ -1,6 +1,7 @@
 #include "ui/coverGrid.hpp"
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include "util/theme.hpp"
 #ifdef DEV_REMOTE
 #include "util/dev_remote.hpp"
@@ -27,10 +28,33 @@ namespace inst::ui {
 
     int CoverGrid::TileAt(s32 touchX, s32 touchY) const {
         const s32 column = touchX - this->x, row = touchY - this->y;
-        if (column < 0 || row < 0 || column >= kColumns * kPitchX || row >= kRows * kPitchY ||
-            column % kPitchX >= kSize || row % kPitchY >= kSize) return -1;
-        const int index = this->position.FirstVisible() + row / kPitchY * kColumns + column / kPitchX;
-        return index < this->position.LastVisible() ? index : -1;
+        if (column < 0 || row < 0 || column >= kColumns * kPitchX || row >= kRows * kPitchY) return -1;
+        // The gaps belong to the tile before them, so that no touch is lost.
+        const int index = this->position.FirstVisible() + (row + static_cast<s32>(this->offset)) / kPitchY * kColumns + column / kPitchX;
+        return index < this->position.Count() ? index : -1;
+    }
+
+    void CoverGrid::scrollBy(double pixels) {
+        const double end = this->position.MaxTopRow() * kPitchY;
+        const double wanted = this->position.TopRow() * kPitchY + this->offset + pixels;
+        const double reached = std::clamp(wanted, 0.0, end);
+        this->position.ScrollTo(static_cast<int>(reached / kPitchY));
+        this->offset = reached - this->position.TopRow() * kPitchY;
+        if (wanted != reached && !this->drag.Dragging()) this->drag.Stop();
+    }
+
+    void CoverGrid::OnInput(u64 down, u64, u64, pu::ui::Touch pos) {
+        if (down != 0) {
+            this->StopScroll();
+            return;
+        }
+        const bool inside = pos.X >= this->x && pos.X < this->x + kColumns * kPitchX && pos.Y >= this->y && pos.Y < this->y + kRows * kPitchY;
+        const double pixels = this->drag.Update(!pos.IsEmpty(), pos.Y, inside);
+        if (pixels != 0) this->scrollBy(pixels);
+        // Come to rest on whole rows.
+        if (!pos.IsEmpty() || this->drag.Moving() || this->offset == 0) return;
+        const double rest = this->offset * 2 < kPitchY ? -this->offset : kPitchY - this->offset;
+        this->scrollBy(std::abs(rest) < 3 ? rest : rest * 0.25);
     }
 
     NativeTexture CoverGrid::text(const std::string& value) {
@@ -77,10 +101,15 @@ namespace inst::ui {
         const auto panel = inst::theme::Palette("#FFFFFF1A");
         const int first = this->position.FirstVisible();
         bool mayLoad = true;
-        for (int index = first; index < this->position.LastVisible(); index++) {
+        // Rows that are partly above or below must not cover the rest of the page.
+        const SDL_Rect area = {x - 4, y - 4, kColumns * kPitchX, kRows * kPitchY - (kPitchY - kSize) + 8};
+        SDL_RenderSetClipRect(GetMainRenderer(), &area);
+        const s32 scrolled = static_cast<s32>(this->offset);
+        const int last = std::min(this->position.Count(), this->position.LastVisible() + (scrolled > 0 ? kColumns : 0));
+        for (int index = first; index < last; index++) {
             const Tile tile = this->source.tile(index);
             const s32 left = x + (index - first) % kColumns * kPitchX;
-            const s32 above = y + (index - first) / kColumns * kPitchY;
+            const s32 above = y + (index - first) / kColumns * kPitchY - scrolled;
             auto found = this->pictures.find(tile.key);
             if (found == this->pictures.end() && mayLoad) {
                 mayLoad = false;
@@ -123,6 +152,7 @@ namespace inst::ui {
                 drawer->RenderRectangleFill(focus, left + kSize, above, line, kSize);
             }
         }
+        SDL_RenderSetClipRect(GetMainRenderer(), nullptr);
         this->trim();
         if (this->position.RowCount() > kRows) {
             const s32 height = kRows * kPitchY - (kPitchY - kSize);

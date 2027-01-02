@@ -5,11 +5,13 @@
 #include <unordered_map>
 #include <vector>
 #include <pu/Plutonium>
+#include "util/drag_scroll.hpp"
 #include "util/grid_position.hpp"
 
 namespace inst::ui {
     // Shows files as covers. Only visible covers are loaded, one per frame, and
-    // the last few pages are kept. The page that owns it handles the buttons.
+    // the last few pages are kept. The page that owns it handles
+    // the buttons and taps.
     class CoverGrid : public pu::ui::elm::Element {
     public:
         struct Tile {
@@ -30,6 +32,8 @@ namespace inst::ui {
         inst::util::GridPosition position{kColumns, kRows};
         void SetActive(bool value) { active = value; } // Shows the focus frame.
         void Clear(); // Forgets all pictures.
+        bool IsScrollingFast() const { return drag.Fast(); }
+        void StopScroll() { drag.Stop(); offset = 0; }
         int TileAt(s32 touchX, s32 touchY) const; // -1 between tiles.
 
         s32 GetX() override { return x; }
@@ -37,7 +41,7 @@ namespace inst::ui {
         s32 GetWidth() override { return kColumns * kPitchX; }
         s32 GetHeight() override { return kRows * kPitchY; }
         void OnRender(pu::ui::render::Renderer::Ref& drawer, s32 x, s32 y) override;
-        void OnInput(u64, u64, u64, pu::ui::Touch) override {}
+        void OnInput(u64 down, u64, u64, pu::ui::Touch pos) override; // Only dragging.
     private:
         static constexpr int kSize = 148;
         static constexpr int kPitchX = 164;
@@ -48,6 +52,7 @@ namespace inst::ui {
             bool isCover = false;
             std::uint64_t usedAt = 0;
         };
+        void scrollBy(double pixels);
         const Picture& load(int index, const std::string& key);
         void trim();
         pu::ui::render::NativeTexture text(const std::string& value);
@@ -56,6 +61,8 @@ namespace inst::ui {
         s32 y;
         Source source;
         bool active = true;
+        inst::util::DragScroll drag;
+        double offset = 0; // Part of the first row that is above the grid, in pixels.
         std::uint64_t frame = 0;
         std::unordered_map<std::string, Picture> pictures;
         std::unordered_map<std::string, pu::ui::render::NativeTexture> labels;

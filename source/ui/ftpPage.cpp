@@ -143,7 +143,7 @@ namespace inst::ui {
             this->menu->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#00000033")));
             this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#17090980")));
         }
-        this->menu->SetRepeat(true);
+        this->menu->SetScrolling(true);
         this->menu->SetMarked([this](s32 index) {
             if (this->view != View::Browser || this->selectedFiles.empty()) return false;
             const auto* entry = this->entryAt(index);
@@ -393,7 +393,6 @@ namespace inst::ui {
         const std::string focused = found != nullptr ? found->name : "";
         inst::config::ftpGrid = !inst::config::ftpGrid;
         inst::config::setConfig();
-        this->lastTapIndex = -1;
         this->drawBrowser(focused);
     }
 
@@ -446,7 +445,6 @@ namespace inst::ui {
         this->selectedFiles.clear();
         this->clearSearch();
         this->menu->ClearItems();
-        this->lastTapIndex = -1;
         if (this->profile.host.empty()) {
             this->showForm();
             return;
@@ -598,6 +596,7 @@ namespace inst::ui {
             if (!selectName.empty() && (entry.name == selectName || inst::ftp::BaseName(entry.name) == selectName))
                 selected = static_cast<int>(i) + (hasParent ? 1 : 0);
         }
+        this->grid->StopScroll();
         this->grid->position.Reset(covers ? static_cast<int>(this->entries.size()) : 0, selected);
         this->gridTitle->SetText("");
         if (!this->menu->GetItems().empty()) this->menu->SetSelectedIndex(selected);
@@ -736,6 +735,14 @@ namespace inst::ui {
                 [&](const auto& file) { return file.path == path; }), this->selectedFiles.end());
         else
             this->selectedFiles.push_back({path, entry.hasSize, entry.size, entry.modified});
+    }
+
+    void ftpPage::toggleFocused() {
+        const inst::ftp::Entry* entry = this->entryAt(this->focusedIndex());
+        if (entry == nullptr || entry->isDirectory) return;
+        if (this->queueAddMode && !instPage::canEnqueueTitle(inst::ftp::JoinPath(this->currentPath, entry->name))) return;
+        this->toggleSelection(*entry);
+        this->showSelection();
     }
 
     // Updates what depends on the selection. The rows themselves stay as they are.
@@ -906,7 +913,6 @@ namespace inst::ui {
         this->selectedFiles.clear();
         this->queueAddMode = true;
         this->touchTapActive = false;
-        this->lastTapIndex = -1;
         this->bottomHintTouch = {};
         this->drawBrowser("");
         mainApp->LoadLayout(mainApp->ftppage);
@@ -916,7 +922,6 @@ namespace inst::ui {
         if (!this->queueAddMode) return;
         this->queueAddMode = false;
         this->touchTapActive = false;
-        this->lastTapIndex = -1;
         this->bottomHintTouch = {};
         const Place place = std::move(this->queueSavedPlace);
         this->selectedFiles = place.selection;
@@ -1421,7 +1426,6 @@ namespace inst::ui {
         this->markCountsStale();
         // Keep the place on screen; do not even redraw when nothing has changed.
         if (firstSync || changes.added + changes.removed + changes.changed > 0) {
-            this->lastTapIndex = -1;
             if (!this->inSearch()) {
                 this->openFolder(this->nearestFolder(this->currentPath), focused);
             } else {
@@ -1457,7 +1461,6 @@ namespace inst::ui {
 
         if (this->operation) {
             this->touchTapActive = false;
-            this->lastTapIndex = -1;
             if ((Down & HidNpadButton_B) && !this->operation->cancel.exchange(true))
                 this->setHeading("Canceling...");
             return;
@@ -1471,24 +1474,33 @@ namespace inst::ui {
             }
         }
 
-        // Double tap opens a row, as in the other file browsers.
-        bool doubleTap = false;
+        // A tap focuses, and a tap on what is focused opens it. Holding selects.
+        bool tap = false;
+        const auto now = std::chrono::steady_clock::now();
         if (!Pos.IsEmpty()) {
             if (!this->touchTapActive) {
                 this->touchTapActive = true;
+                this->touchTapSince = now;
+                this->touchTapFocus = this->focusedIndex(); // The list has not seen this touch yet.
                 this->touchTapMoved = Pos.Y < 136 || (this->showsGrid() ? Pos.X >= kSideWidth && this->grid->TileAt(Pos.X, Pos.Y) < 0 :
                     Pos.Y >= 636 || (this->view == View::Browser && Pos.X >= kSideWidth + kListWidth));
+                // This touch only stops the list.
+                if (this->showsGrid() ? this->grid->IsScrollingFast() : this->menu->IsScrollingFast()) this->touchTapMoved = true;
                 if (this->sideActive && Pos.X >= kSideWidth) this->focusSide(false);
                 this->touchTapStartX = Pos.X;
                 this->touchTapStartY = Pos.Y;
-            } else if (std::abs(Pos.X - this->touchTapStartX) > 12 || std::abs(Pos.Y - this->touchTapStartY) > 12) {
+            } else if (std::max(std::abs(Pos.X - this->touchTapStartX), std::abs(Pos.Y - this->touchTapStartY)) > inst::util::DragScroll::kTapDistance) {
                 this->touchTapMoved = true;
+            } else if (!this->touchTapMoved && this->view == View::Browser && this->touchTapStartX >= kSideWidth &&
+                now - this->touchTapSince > std::chrono::milliseconds(500)) {
+                this->touchTapMoved = true; // Letting go does nothing more.
+                if (this->showsGrid()) this->grid->position.Select(this->grid->TileAt(this->touchTapStartX, this->touchTapStartY));
+                this->toggleFocused();
             }
         } else if (this->touchTapActive) {
             this->touchTapActive = false;
             const bool onSide = this->view == View::Browser && this->touchTapStartX < kSideWidth;
             if (onSide) {
-                this->lastTapIndex = -1;
                 const int index = this->side->GetSelectedIndex();
                 if (this->touchTapMoved || this->touchTapStartY >= 136 + SideCount * kSideRowHeight) this->syncSide();
                 else this->openSide(index);
@@ -1496,11 +1508,7 @@ namespace inst::ui {
             }
             if (!this->touchTapMoved) {
                 if (this->showsGrid()) this->grid->position.Select(this->grid->TileAt(this->touchTapStartX, this->touchTapStartY));
-                const int index = this->focusedIndex();
-                const auto now = std::chrono::steady_clock::now();
-                doubleTap = this->lastTapIndex == index && now - this->lastTapTime <= std::chrono::milliseconds(350);
-                this->lastTapIndex = doubleTap ? -1 : index;
-                this->lastTapTime = now;
+                tap = this->focusedIndex() == this->touchTapFocus;
             }
         }
 
@@ -1539,14 +1547,7 @@ namespace inst::ui {
         }
         if (Down & HidNpadButton_Y) {
             if (this->view == View::Form) this->clearField(this->menu->GetSelectedIndex());
-            else if (this->view == View::Browser) {
-                const inst::ftp::Entry* entry = this->entryAt(this->focusedIndex());
-                if (entry != nullptr && !entry->isDirectory &&
-                    (!this->queueAddMode || instPage::canEnqueueTitle(inst::ftp::JoinPath(this->currentPath, entry->name)))) {
-                    this->toggleSelection(*entry);
-                    this->showSelection();
-                }
-            }
+            else if (this->view == View::Browser) this->toggleFocused();
             return;
         }
         if ((Down & HidNpadButton_X) && this->view == View::Browser) {
@@ -1557,7 +1558,7 @@ namespace inst::ui {
             this->startSearch();
             return;
         }
-        if ((Down & HidNpadButton_A) || doubleTap)
+        if ((Down & HidNpadButton_A) || tap)
             this->activate(this->focusedIndex());
     }
 }

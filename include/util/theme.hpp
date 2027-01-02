@@ -5,6 +5,7 @@
 #include <vector>
 #include <pu/ui/ui_Layout.hpp>
 #include <pu/ui/elm/elm_Menu.hpp>
+#include "util/drag_scroll.hpp"
 #include "util/held_repeat.hpp"
 
 namespace inst::theme {
@@ -39,8 +40,10 @@ namespace inst::theme {
         // Only one list on a page has the focus. The others show no frame and
         // ignore buttons, but can still be touched.
         void SetActive(bool value) { active = value; }
-        // Holding up or down keeps moving, as far as the end of the list.
-        void SetRepeat(bool value) { repeats = value; }
+        // For long lists: holding up or down keeps moving, as far as the end, and
+        // the list follows a finger.
+        void SetScrolling(bool value) { scrolls = value; }
+        bool IsScrollingFast() const { return drag.Fast(); }
         void OnRender(pu::ui::render::Renderer::Ref& drawer, s32 x, s32 y) override;
         void OnInput(u64 down, u64 up, u64 held, pu::ui::Touch pos) override;
     private:
@@ -51,7 +54,10 @@ namespace inst::theme {
         std::function<bool(s32)> marked;
         s32 rowHeight;
         bool active = true;
-        bool repeats = false;
+        bool scrollRow(s32 direction);
+        bool scrolls = false;
+        inst::util::DragScroll drag;
+        double dragPending = 0; // Pixels that do not make a row yet.
         inst::util::HeldRepeat heldRepeat;
     };
 }

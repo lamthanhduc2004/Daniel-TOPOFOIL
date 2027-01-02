@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <netinet/in.h>
 #include <SDL2/SDL.h>
@@ -33,6 +34,7 @@ extern "C" {
     void __real_padUpdate(PadState* pad);
     void __real_SDL_RenderPresent(SDL_Renderer* renderer);
     Result __real_swkbdShow(SwkbdConfig* config, char* out, size_t size);
+    size_t __real_hidGetTouchScreenStates(HidTouchScreenState* states, size_t count);
 }
 
 namespace inst::dev
@@ -59,6 +61,7 @@ namespace inst::dev
         std::atomic<u64> g_buttons{0};
         int g_framesDown = 0;
         int g_framesSettle = 0;
+        struct { bool down = false; int fromX = 0, fromY = 0, toX = 0, toY = 0, frames = 1; } g_touch;
         bool g_wantShot = false;
         std::vector<std::uint8_t> g_shot;
         std::string g_keyboardText;
@@ -76,6 +79,22 @@ namespace inst::dev
             {"LSTICK", HidNpadButton_StickL}, {"RSTICK", HidNpadButton_StickR},
         };
 
+        // Starts the input, which the drawing of frames ends, and waits for that.
+        Reply HoldFor(int frames, const std::function<void()>& start)
+        {
+            std::unique_lock lock(g_mutex);
+            g_framesDown = frames;
+            g_framesSettle = kSettleFrames;
+            start();
+            if (!g_changed.wait_for(lock, std::chrono::seconds(15), [] { return g_framesDown == 0 && g_framesSettle == 0; })) {
+                g_buttons = 0;
+                g_touch.down = false;
+                g_framesDown = g_framesSettle = 0;
+                return {false, "The app did not draw for 15 seconds", {}};
+            }
+            return {};
+        }
+
         // "A" or "DOWN 30": a button and, optionally, how many frames to hold it.
         Reply Press(const std::string& arguments)
         {
@@ -87,16 +106,21 @@ namespace inst::dev
             if (value == 0) return {false, "Unknown button", {}};
             if (frames < 1 || frames > 600) return {false, "Hold for 1 to 600 frames", {}};
 
-            std::unique_lock lock(g_mutex);
-            g_framesDown = frames;
-            g_framesSettle = kSettleFrames;
-            g_buttons = value;
-            if (!g_changed.wait_for(lock, std::chrono::seconds(15), [] { return g_framesDown == 0 && g_framesSettle == 0; })) {
-                g_buttons = 0;
-                g_framesDown = g_framesSettle = 0;
-                return {false, "The app did not draw for 15 seconds", {}};
-            }
-            return {};
+            return HoldFor(frames, [value] { g_buttons = value; });
+        }
+
+        // "X Y [FRAMES [X2 Y2]]": a finger, which moves to the second place if given.
+        Reply TouchScreen(const std::string& arguments)
+        {
+            std::istringstream in(arguments);
+            int x = -1, y = -1, frames = 4, toX, toY;
+            in >> x >> y;
+            if (!(in >> frames)) frames = 4;
+            if (!(in >> toX >> toY)) toX = x, toY = y;
+            for (const int value : {x, toX}) if (value < 0 || value > 1279) return {false, "X is 0 to 1279", {}};
+            for (const int value : {y, toY}) if (value < 0 || value > 719) return {false, "Y is 0 to 719", {}};
+            if (frames < 1 || frames > 600) return {false, "Touch for 1 to 600 frames", {}};
+            return HoldFor(frames, [=] { g_touch = {true, x, y, toX, toY, frames}; });
         }
 
         int g_freeHandles = 0;
@@ -278,6 +302,7 @@ namespace inst::dev
             }
             if (name == "NETWORK") return SetNetwork(arguments);
             if (name == "PRESS") return Press(arguments);
+            if (name == "TOUCH") return TouchScreen(arguments);
             if (name == "SHOT") return Screenshot();
             if (name == "PING") {
                 const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - g_started).count();
@@ -359,6 +384,19 @@ extern "C" void __wrap_padUpdate(PadState* pad)
     pad->buttons_cur |= inst::dev::g_buttons.load();
 }
 
+extern "C" size_t __wrap_hidGetTouchScreenStates(HidTouchScreenState* states, size_t count)
+{
+    using namespace inst::dev;
+    const auto found = __real_hidGetTouchScreenStates(states, count);
+    std::lock_guard lock(g_mutex);
+    if (!g_touch.down || count == 0) return found;
+    const int step = g_touch.frames - g_framesDown, last = std::max(1, g_touch.frames - 1);
+    states[0].count = 1;
+    states[0].touches[0].x = g_touch.fromX + (g_touch.toX - g_touch.fromX) * step / last;
+    states[0].touches[0].y = g_touch.fromY + (g_touch.toY - g_touch.fromY) * step / last;
+    return std::max<size_t>(found, 1);
+}
+
 extern "C" void __wrap_SDL_RenderPresent(SDL_Renderer* renderer)
 {
     using namespace inst::dev;
@@ -370,7 +408,10 @@ extern "C" void __wrap_SDL_RenderPresent(SDL_Renderer* renderer)
             g_changed.notify_all();
         }
         if (g_framesDown > 0) {
-            if (--g_framesDown == 0) g_buttons = 0;
+            if (--g_framesDown == 0) {
+                g_buttons = 0;
+                g_touch.down = false;
+            }
         } else if (g_framesSettle > 0 && --g_framesSettle == 0) {
             g_changed.notify_all();
         }

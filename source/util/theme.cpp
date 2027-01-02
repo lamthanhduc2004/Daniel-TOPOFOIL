@@ -332,11 +332,33 @@ namespace inst::theme {
                 HidNpadButton_StickRLeft | HidNpadButton_StickRRight);
         };
         if (!active) down = up = held = 0;
-        if (repeats) {
+        if (scrolls) {
             const auto again = heldRepeat.Update(down, held, std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());
             if ((again & HidNpadButton_AnyUp) && GetSelectedIndex() > 0) down |= HidNpadButton_Up;
             else if ((again & HidNpadButton_AnyDown) && GetSelectedIndex() + 1 < static_cast<s32>(GetItems().size())) down |= HidNpadButton_Down;
+        }
+        if (scrolls) {
+            const bool inside = pos.X > GetProcessedX() && pos.X < GetProcessedX() + GetWidth() &&
+                pos.Y > GetProcessedY() && pos.Y < GetProcessedY() + GetNumberOfItemsToShow() * rowHeight;
+            dragPending += drag.Update(!pos.IsEmpty(), pos.Y, inside);
+            if (down != 0) drag.Stop();
+            if (drag.Moving()) {
+                const s32 direction = dragPending > 0 ? 1 : -1;
+                for (int i = 0; i < 3 && std::abs(dragPending) >= rowHeight; i++) {
+                    const auto last = std::max<s32>(0, static_cast<s32>(GetItems().size()) - GetNumberOfItemsToShow());
+                    if (direction > 0 ? GetVisibleTopIndex() >= last : GetVisibleTopIndex() == 0) {
+                        dragPending = 0;
+                        if (!drag.Dragging()) drag.Stop();
+                    } else if (scrollRow(direction)) {
+                        dragPending -= direction * rowHeight;
+                    } else {
+                        break;
+                    }
+                }
+                return;
+            }
+            dragPending = 0;
         }
         pu::ui::elm::Menu::OnInput(normalizeStick(down), normalizeStick(up), normalizeStick(held), pos);
         if (!GetItems().empty()) {
@@ -347,6 +369,21 @@ namespace inst::theme {
             if (index < visibleTopIndex) visibleTopIndex = index;
             else if (index >= visibleTopIndex + rows) visibleTopIndex = index - rows + 1;
         }
+    }
+
+    // Plutonium keeps the first visible row to itself, but moves it when the button
+    // is pressed on the first or last row. So focus that row, as a touch does.
+    bool Menu::scrollRow(s32 direction) {
+        const s32 row = direction > 0 ? GetNumberOfItemsToShow() - 1 : 0;
+        pu::ui::Touch edge = {GetProcessedX() + 5, GetProcessedY() + row * rowHeight + rowHeight / 2};
+        if (GetSelectedIndex() != GetVisibleTopIndex() + row) pu::ui::elm::Menu::OnInput(0, 0, 0, edge);
+        pu::ui::elm::Menu::OnInput(0, 0, 0, pu::ui::Touch::Empty);
+        const auto before = GetSelectedIndex();
+        pu::ui::elm::Menu::OnInput(direction > 0 ? HidNpadButton_Down : HidNpadButton_Up, 0, 0, pu::ui::Touch::Empty);
+        // It may still be fading the previous focus; then the next frame tries again.
+        if (GetSelectedIndex() == before) return false;
+        visibleTopIndex += direction;
+        return true;
     }
 
     void Menu::OnRender(pu::ui::render::Renderer::Ref& drawer, s32 x, s32 y) {
