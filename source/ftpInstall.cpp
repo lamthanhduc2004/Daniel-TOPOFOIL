@@ -103,7 +103,7 @@ namespace ftpInstStuff {
 
         // The first files.size() entries are installed; the others can be added.
         void InstallQueue(const inst::ftp::Profile& profile, const std::vector<inst::ui::QueueEntry>& entries, const std::vector<inst::ftp::QueuedFile>& catalog,
-            size_t selectedCount, const std::vector<inst::ftp::QueuedFile>& others, std::vector<std::string>& completed)
+            size_t selectedCount, const std::vector<inst::ftp::QueuedFile>& others, std::vector<std::string>& completed, bool quiet)
         {
             inst::util::initInstallServices();
             inst::ui::instPage::loadInstallScreen();
@@ -190,7 +190,7 @@ namespace ftpInstStuff {
             } else if (succeeded && !completed.empty()) {
                 inst::ui::instPage::setInstInfoText("inst.info_page.complete"_lang);
                 inst::ui::instPage::setInstBarPerc(100);
-                ShowResult("success.wav", completed.size() > 1 ? std::to_string(completed.size()) + "inst.info_page.desc0"_lang : installedName + "inst.info_page.desc1"_lang,
+                if (!quiet) ShowResult("success.wav", completed.size() > 1 ? std::to_string(completed.size()) + "inst.info_page.desc0"_lang : installedName + "inst.info_page.desc1"_lang,
                     "inst.info_page.complete"_lang);
             } else if (!succeeded) {
                 inst::ui::instPage::setInstInfoText(failure.canceled ? "Installation canceled." : "inst.info_page.failed"_lang + currentName);
@@ -219,7 +219,7 @@ namespace ftpInstStuff {
     }
 
     std::vector<std::string> installFromFtp(const inst::ftp::Profile& profile, const std::vector<inst::ftp::QueuedFile>& files,
-        const std::vector<inst::ftp::LibraryFile>& availableFiles)
+        const std::vector<inst::ftp::LibraryFile>& availableFiles, bool quiet)
     {
         std::vector<std::string> completed;
         if (files.empty()) return completed;
@@ -250,7 +250,7 @@ namespace ftpInstStuff {
                 inst::ftp::IdentifyPackage(file.path).baseTitleId});
         }
         // Blocks until the work is done, so the references stay valid.
-        inst::ui::mainApp->RunInstallWork([&] { InstallQueue(profile, entries, catalog, selectedCount, others, completed); });
+        inst::ui::mainApp->RunInstallWork([&] { InstallQueue(profile, entries, catalog, selectedCount, others, completed, quiet); });
         return completed;
     }
 }

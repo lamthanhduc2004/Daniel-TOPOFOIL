@@ -9,6 +9,7 @@
 #include "util/ftp_listing.hpp"
 
 namespace inst::ftp {
+    struct LibraryFile;
     struct Profile {
         std::string host;
         int port = 21;
@@ -68,12 +69,18 @@ namespace inst::ftp {
     public:
         RangeReader(const Profile& profile, const std::string& path, const StreamControl& control);
         ~RangeReader();
+        // Continues with another file on the same connection, without a new login.
+        void Open(const std::string& path);
         Status Stream(std::uint64_t offset, std::uint64_t size, const Sink& sink);
         Status Read(std::uint64_t offset, void* buffer, std::size_t size);
     private:
         struct State;
         std::unique_ptr<State> state;
     };
+
+    // Every file below a folder. Fails when one of its folders could not be read,
+    // because a missing file would go unnoticed.
+    Status ListAllFiles(const Profile& profile, const std::string& root, std::vector<LibraryFile>& files, const std::atomic<bool>& cancel);
 
     // All calls block and must run off the UI thread. Setting cancel to true
     // aborts the transfer at curl's next progress callback.

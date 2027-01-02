@@ -52,6 +52,7 @@ Bản thử (`DEV_REMOTE=1`, file `cyberfoil-dev.nro`) nhận lệnh từ máy t
 - Bàn phím hệ thống (ví dụ khi mở Remote mà chưa có địa chỉ) chặn mọi lệnh kể cả `load`; phải bấm B trên Switch.
 - Ảnh chụp có thể lộ địa chỉ NAS; chỉ để trong `build/dev`.
 - Hỏi chủ dự án trước khi cài hay xoá game.
+- Chụp màn hình trước khi bấm A để cài: con trỏ có thể đã bị dời bởi người đang cầm máy.
 
 ### Phát hành bản mới
 
@@ -131,6 +132,37 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
 - **`handlingInput` trong `ftpPage`** chặn việc thay danh sách khi hộp thoại đang mở, vì hộp thoại vẫn vẽ khung hình.
+
+## Việt hoá (đang làm)
+
+Cài bản Việt hoá từ NAS thẳng vào thẻ nhớ. Chủ dự án đã chốt (2027-01-02):
+
+- Thứ tự: Việt hoá → Game Port → MOD → CHEAT, xong và thử ổn từng phần.
+- Một mục riêng ở menu trái. Không thêm dòng Việt hoá vào màn hình cài game.
+- Máy có update mới hơn bản mà gói cần: hỏi từng lần rồi mới gỡ update đó để hạ phiên bản; không gỡ game hay save.
+- Game đã có mod cũ: hỏi thay hết hay chép đè; nếu thay thì giữ bản cũ để khôi phục.
+- Gói kèm font hệ thống (`0100000000000811`): vẫn cài, cảnh báo riêng và nhắc khởi động lại.
+
+Gói nằm ngay dưới thư mục tên `Viet Hoa`, đa số chỉ có `<mã game>/romfs`, hướng dẫn nằm ở tên file .txt. `source/util/ftp_localization.cpp` quyết định file nào chép vào đâu; danh sách gói lấy từ kết quả quét sẵn có (`Library::folders`) nên không phải quét thêm. Đã đối chiếu với 498 gói thật.
+
+| File | Vai trò |
+|---|---|
+| `source/util/ftp_localization.cpp` | Tìm gói, quyết định chỗ chép, so update cần với update đang có |
+| `source/util/mod_store.cpp` | Chép vào thẻ, cất file cũ, gỡ; không phụ thuộc libnx |
+| `source/localizationInstall.cpp` | Tải về thẻ nhớ rồi gọi `mod_store` |
+| `source/ui/localizationPage.cpp` | Trang xác nhận: hướng dẫn, cảnh báo, các câu hỏi |
+| `source/util/title_update.cpp` | Gỡ update mới hơn bản mà gói cần |
+
+- **Tải hết vào `mods/incoming` rồi mới chuyển vào chỗ thật**, nên huỷ hay mất mạng không đụng đến game. Cần đủ chỗ trống cho cả gói.
+- **Mỗi gói là một lớp** trong `/switch/CyberFoil/mods`: danh sách file và những file nó đã thay. Gỡ theo thứ tự nào cũng trả lại đúng trạng thái trước. Đang chuyển mà mất điện thì lần mở sau làm nốt.
+- **File đã bị sửa sau khi cài (khác dung lượng) thì không xoá khi gỡ.** Cheat không bị đụng tới.
+- **Tải bằng 3 kết nối**: đo 45 file nhỏ mất 26 giây với một kết nối, 11,5 giây với hai, 8,5 giây với ba.
+- **Hạ phiên bản**: cài update cũ trước, chép xong gói rồi mới gỡ bản mới hơn.
+- **Font của Switch thiếu chữ tiếng Việt** như "ệ", nên tên và hướng dẫn hiện không dấu (`WithoutVietnameseMarks`).
+
+- **Không dùng `std::filesystem::remove_all` trên Switch**: nó để lại thư mục. Dùng `DeleteTree` trong `mod_store.cpp`.
+
+Trên Switch đã thử: danh sách, trang xác nhận, cài, gỡ và cài lại gói #BLUD (10 file, 7 MB), mất mạng 15 giây rồi tự tải tiếp, huỷ khi đang tải; đã xem file trên thẻ sau mỗi bước bằng lệnh `card` của bản thử. Chủ dự án đã mở game: chọn tiếng Nhật thì ra chữ Việt (bản dịch thay chỗ một ngôn ngữ khác, mỗi gói mỗi khác). Chưa thử: tìm kiếm, game đã có mod, hạ phiên bản, gói có font hệ thống. Lệnh `tree` của bản thử liệt kê mọi file trên NAS (`tree 99 THƯ_MỤC` đọc cả cây bằng một kết nối).
 
 ## Tình trạng (2027-01-02)
 

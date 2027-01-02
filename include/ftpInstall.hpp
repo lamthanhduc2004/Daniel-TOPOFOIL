@@ -13,7 +13,8 @@ namespace ftpInstStuff {
     // Runs on the UI thread and returns when the batch has ended. The result
     // holds the paths of the files that were installed. availableFiles can be
     // added to the queue while the batch is running. What is not installed stays
-    // in the saved queue, unless the user removes it.
+    // in the saved queue, unless the user removes it. quiet: success is not
+    // reported, because more work follows.
     std::vector<std::string> installFromFtp(const inst::ftp::Profile& profile, const std::vector<inst::ftp::QueuedFile>& files,
-        const std::vector<inst::ftp::LibraryFile>& availableFiles);
+        const std::vector<inst::ftp::LibraryFile>& availableFiles, bool quiet = false);
 }

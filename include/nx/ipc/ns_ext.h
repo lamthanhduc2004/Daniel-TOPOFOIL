@@ -40,3 +40,6 @@ Result nsextInitialize(void);
 void nsextExit(void);
 
 Result nsPushApplicationRecord(u64 application_id, NsApplicationRecordType last_modified_event, ContentStorageRecord *content_records, u32 count);
+// Returns what the record of a game consists of.
+Result nsListApplicationRecordContentMeta(u64 offset, u64 application_id, ContentStorageRecord *out_records, size_t out_size, u32 *entries_read);
+Result nsDeleteApplicationRecord(u64 application_id);

@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <unordered_set>
 #include "ftpInstall.hpp"
+#include "localizationInstall.hpp"
+#include "ui/localizationPage.hpp"
 #include "ui/MainApplication.hpp"
 #include "ui/ftpInstallPage.hpp"
 #include "ui/ftpPage.hpp"
@@ -33,7 +35,7 @@ namespace inst::ui {
 
         constexpr std::size_t kMaxSearchResults = 500;
         constexpr int kSideWidth = 250;
-        constexpr int kSideRowHeight = 56;
+        constexpr int kSideRowHeight = 54;
         constexpr int kSideY = 152;
         constexpr int kListY = 144; // 10 rows of 50.
         constexpr int kCardY = 140;
@@ -131,7 +133,7 @@ namespace inst::ui {
         this->menu = inst::theme::Menu::New(0, kListY, 1280, COLOR("#FFFFFF00"), 50, 10, 22);
         this->side = inst::theme::Menu::New(8, kSideY, kSideWidth - 16, COLOR("#FFFFFF00"), kSideRowHeight, SideCount, 22);
         this->side->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#FFFFFF44")));
-        for (const char* name : {"Games", "New games", "Updates", "DLC", "Queue", "File browser", "Other sources", "Options"}) {
+        for (const char* name : {"Games", "New games", "Updates", "DLC", "Viet hoa", "Queue", "File browser", "Other sources", "Options"}) {
             auto row = pu::ui::elm::MenuItem::New(name);
             row->SetColor(COLOR("#FFFFFFFF"));
             this->side->AddItem(row);
@@ -272,7 +274,7 @@ namespace inst::ui {
     // Looking up thousands of titles takes about a second.
     const std::string& ftpPage::titleOf(const std::string& path) {
         const auto found = this->titles.find(path);
-        return found != this->titles.end() ? found->second : this->titles.emplace(path, ftpInstStuff::packageTitle(path)).first->second;
+        return found != this->titles.end() ? found->second : this->titles.emplace(path, inst::ftp::WithoutVietnameseMarks(ftpInstStuff::packageTitle(path))).first->second;
     }
 
     void ftpPage::setSideVisible(bool visible) {
@@ -306,6 +308,7 @@ namespace inst::ui {
             case NewList::Games: return SideNewGames;
             case NewList::Updates: return SideUpdates;
             case NewList::Dlc: return SideDlc;
+            case NewList::Local: return SideLocal;
             default: return SideFiles;
         }
     }
@@ -340,6 +343,10 @@ namespace inst::ui {
             mainApp->LoadLayout(mainApp->mainPage);
             return;
         }
+        if (index == SideLocal && this->queueAddMode) {
+            ShowMessage("Installing", "This is available again after the installation.");
+            return;
+        }
         if (index == this->currentSide() && this->searchQuery.empty()) return;
         this->keepPartial();
         if (index == SideFiles) {
@@ -349,7 +356,7 @@ namespace inst::ui {
         }
         this->enterSearch();
         const NewList list = index == SideGames ? NewList::All : index == SideNewGames ? NewList::Games :
-            index == SideUpdates ? NewList::Updates : NewList::Dlc;
+            index == SideUpdates ? NewList::Updates : index == SideDlc ? NewList::Dlc : NewList::Local;
         this->showNewList(list, this->lastFocus[list]);
     }
 
@@ -373,7 +380,8 @@ namespace inst::ui {
         const auto known = this->knownFiles();
         this->missing = this->findMissing();
         const auto& missing = this->missing;
-        const std::size_t counts[] = {inst::ftp::FindGames(known).size(), missing.games.size(), missing.updates.size(), missing.dlc.size(),
+        this->findPackages();
+        const std::size_t counts[] = {inst::ftp::FindGames(known).size(), missing.games.size(), missing.updates.size(), missing.dlc.size(), static_cast<std::size_t>(std::count_if(this->packages.begin(), this->packages.end(), [this](const auto& item) { return this->isForConsole(item.second); })),
             this->queueAddMode ? 0 : this->savedQueue().size()};
         for (std::size_t i = 0; i < std::size(counts); i++) {
             this->sideCounts[i]->SetText(i == SideQueue && counts[i] == 0 ? "" : std::to_string(counts[i]));
@@ -428,22 +436,27 @@ namespace inst::ui {
         source.tile = [this, pathOf](int index) {
             const std::string path = pathOf(index);
             const auto id = inst::ftp::IdentifyPackage(path);
+            const auto* package = this->packageAt(path);
             CoverGrid::Tile tile;
             tile.key = path;
             tile.marked = !this->selectedFiles.empty() && this->isSelected(path);
-            if (this->entries[index].isDirectory) tile.label = "Folder";
+            if (package != nullptr) tile.label = localInst::Store().Find(path) != nullptr ? "Installed" : this->isForConsole(*package) ? "Have game" : "";
+            else if (this->entries[index].isDirectory) tile.label = "Folder";
             else if (this->queueAddMode && !instPage::canEnqueueTitle(path)) tile.label = "In queue";
             else if (id.kind == inst::ftp::PackageKind::Update) tile.label = "Update";
             else if (id.kind == inst::ftp::PackageKind::Dlc) tile.label = "DLC";
             return tile;
         };
-        source.cover = [pathOf](int index, std::vector<std::uint8_t>& data) {
+        source.cover = [this, pathOf](int index, std::vector<std::uint8_t>& data) {
+            if (const auto* package = this->packageAt(pathOf(index)))
+                return std::any_of(package->games.begin(), package->games.end(), [&](std::uint64_t game) { return inst::offline::TryGetIconData(game, data) && !data.empty(); });
             const auto id = inst::ftp::IdentifyPackage(pathOf(index));
             return id.baseTitleId != 0 && inst::offline::TryGetIconData(id.baseTitleId, data);
         };
         source.name = [this, pathOf](int index) {
             const std::string path = pathOf(index);
             std::string name = this->showTitles && !this->entries[index].isDirectory ? this->titleOf(path) : inst::ftp::BaseName(path);
+            if (this->showsPackages()) name = inst::ftp::WithoutVietnameseMarks(name);
             // The tags do not fit, and the line above the grid shows them.
             if (const auto tags = name.find(" ["); tags != std::string::npos && tags > 0) name.erase(tags);
             return inst::ftp::WrapColumns(name, 13, 6);
@@ -570,6 +583,7 @@ namespace inst::ui {
         else
             state = this->scanFailed ? "scan failed" : "not scanned";
         const std::string selection = this->selectedFiles.empty() ? "" : ", " + std::to_string(this->selectedFiles.size()) + " selected";
+        if (this->newList == NewList::Local) return "Viet hoa  (" + std::to_string(this->searchTotal) + ")";
         if (this->newList == NewList::All) return "Games  (" + std::to_string(this->searchTotal) + ", " + state + selection + ")";
         if (!this->inSearch())
             return inst::ftp::Ellipsize(this->currentPath, 40) + "  (" + state + (this->entries.empty() ? ", empty" : "") + selection + ")";
@@ -604,9 +618,10 @@ namespace inst::ui {
             } else {
                 const std::string path = inst::ftp::JoinPath(this->currentPath, entry.name);
                 const bool taken = this->queueAddMode && !instPage::canEnqueueTitle(path);
-                const std::string note = taken ? "  [In queue]" : entry.hasSize ? "  [" + inst::ftp::FormatSize(entry.size) + "]" : "";
+                const auto* package = this->packageAt(path);
+                const std::string note = package != nullptr ? (localInst::Store().Find(path) != nullptr ? "  [Installed]" : this->isForConsole(*package) ? "  [Have game]" : "") : taken ? "  [In queue]" : entry.hasSize ? "  [" + inst::ftp::FormatSize(entry.size) + "]" : "";
                 this->addRow(inst::ftp::FitRow(this->showTitles ? this->titleOf(path) : inst::ftp::BaseName(path), note, kRowColumns),
- taken ? "title-placeholder.png" : "checkbox-blank-outline.png");
+                    package != nullptr ? "folder.png" : taken ? "title-placeholder.png" : "checkbox-blank-outline.png");
             }
             if (!selectName.empty() && (entry.name == selectName || inst::ftp::BaseName(entry.name) == selectName))
                 selected = static_cast<int>(i) + (hasParent ? 1 : 0);
@@ -620,6 +635,7 @@ namespace inst::ui {
             this->newList == NewList::Games ? "Every game on the server is installed." :
             this->newList == NewList::Updates ? "The server has no newer updates\nfor the installed games." :
             this->newList == NewList::Dlc ? "No DLC on the server is missing\nfor the installed games." :
+            this->newList == NewList::Local ? (this->usingLibrary ? "The server has no folder named \"Viet Hoa\"." : "This list is ready once the server has been scanned.") :
             this->newList == NewList::All ? "No games have been found yet." : "This folder has no games.");
         this->emptyText->SetVisible(true);
     }
@@ -726,6 +742,10 @@ namespace inst::ui {
         }
         // Copied: opening a folder replaces the listing.
         const inst::ftp::Entry entry = *found;
+        if (this->showsPackages()) {
+            this->openPackage(inst::ftp::JoinPath(this->currentPath, entry.name));
+            return;
+        }
         if (entry.isDirectory) {
             this->openFolder(inst::ftp::JoinPath(this->currentPath, entry.name));
             return;
@@ -754,7 +774,7 @@ namespace inst::ui {
 
     void ftpPage::toggleFocused() {
         const inst::ftp::Entry* entry = this->entryAt(this->focusedIndex());
-        if (entry == nullptr || entry->isDirectory) return;
+        if (entry == nullptr || entry->isDirectory || this->showsPackages()) return;
         if (this->queueAddMode && !instPage::canEnqueueTitle(inst::ftp::JoinPath(this->currentPath, entry->name))) return;
         this->toggleSelection(*entry);
         this->showSelection();
@@ -770,6 +790,8 @@ namespace inst::ui {
         const auto count = this->selectedFiles.size();
         const std::string files = count < 2 ? "" : " " + std::to_string(count) + " files";
         const bool folders = count == 0 && !this->inSearch();
+        if (this->showsPackages())
+            return std::string("\uE0E0 Open    \uE0EF Search    \uE0E2 More    \uE0E6/\uE0E7 Page    \uE0F0 ") + (this->showsGrid() ? "List" : "Covers") + "    \uE0ED Left menu    \uE0E1 Back";
         return std::string("\uE0E0 ") + (folders ? "Open" : (this->queueAddMode ? "Add" : "Install") + files) +
             "    \uE0E3 Select    \uE0EF Search    \uE0E2 More    \uE0E6/\uE0E7 Page    " +
             (this->inSearch() ? std::string("\uE0F0 ") + (this->showsGrid() ? "List" : "Covers") + "    " : "") + "\uE0ED Left menu    \uE0E1 " +
@@ -778,7 +800,7 @@ namespace inst::ui {
 
     void ftpPage::showActions() {
         const inst::ftp::Entry* found = this->entryAt(this->focusedIndex());
-        const bool isFile = found != nullptr && !found->isDirectory;
+        const bool isFile = found != nullptr && !found->isDirectory && !this->showsPackages();
         const bool canTest = isFile && found->hasSize && !this->queueAddMode;
         this->actionsReturnName = found != nullptr ? found->name : "";
         this->view = View::Actions;
@@ -792,7 +814,7 @@ namespace inst::ui {
             this->actions.push_back(action);
             this->addRow(text, icon);
         };
-        if (std::any_of(this->entries.begin(), this->entries.end(), [](const auto& entry) { return !entry.isDirectory; }))
+        if (!this->showsPackages() && std::any_of(this->entries.begin(), this->entries.end(), [](const auto& entry) { return !entry.isDirectory; }))
             add(Action::SelectAll, "Select all files shown", "check-box-outline.png");
         if (!this->selectedFiles.empty()) add(Action::Clear, "Clear selection (" + std::to_string(this->selectedFiles.size()) + ")", "checkbox-blank-outline.png");
         add(Action::Names, this->showTitles ? "Show file names" : "Show game titles", "folder.png");
@@ -990,6 +1012,7 @@ namespace inst::ui {
 
     inst::ftp::MissingFiles ftpPage::findMissing() {
         auto installed = PlayablePackages();
+        this->installed = installed;
 #ifdef DEV_REMOTE
         if (inst::dev::pretendInstalled != 0) installed[inst::dev::pretendInstalled] = 0;
 #endif
@@ -1000,6 +1023,12 @@ namespace inst::ui {
 #ifdef DEV_REMOTE
         const auto started = std::chrono::steady_clock::now();
 #endif
+        if (list == NewList::Local) {
+            this->searchQuery.clear();
+            this->newList = list;
+            this->listPackages("", selectName);
+            return;
+        }
         std::vector<inst::ftp::LibraryFile> files;
         const bool ready = list == NewList::All && this->usingLibrary && !this->allGames.empty();
         if (ready) {
@@ -1068,6 +1097,10 @@ namespace inst::ui {
     void ftpPage::showSearch(const std::string& query, const std::string& selectName) {
         this->newList = NewList::None;
         this->searchQuery = query;
+        if (this->showsPackages()) {
+            this->listPackages(query, selectName);
+            return;
+        }
         // Names of search results are relative to the root.
         if (this->usingLibrary) {
             this->currentPath = this->library.root;
@@ -1097,6 +1130,97 @@ namespace inst::ui {
         this->entries.insert(this->entries.end(), found.begin(), found.end());
         this->searchTotal += fileTotal;
         this->drawBrowser(selectName);
+    }
+
+    void ftpPage::findPackages() {
+        if (!this->usingLibrary || this->packagesOf == this->library.syncedAt) return;
+        this->packagesOf = this->library.syncedAt;
+        this->packages.clear();
+        for (auto& package : inst::ftp::FindLocalizations(this->library)) {
+            const std::string path = package.path;
+            this->packages.emplace(path, std::move(package));
+        }
+    }
+
+    const inst::ftp::LocalizationPackage* ftpPage::packageAt(const std::string& path) const {
+        if (!this->showsPackages()) return nullptr;
+        const auto found = this->packages.find(path);
+        return found != this->packages.end() ? &found->second : nullptr;
+    }
+
+    bool ftpPage::isForConsole(const inst::ftp::LocalizationPackage& package) const {
+        return std::any_of(package.games.begin(), package.games.end(), [this](std::uint64_t game) { return this->installed.count(game) != 0; });
+    }
+
+    // Translations of the games on the console come first.
+    void ftpPage::listPackages(const std::string& query, const std::string& selectName) {
+        if (this->countsStale) this->refreshCounts();
+        inst::ftp::Library names;
+        for (const auto& [path, package] : this->packages) names.files.push_back({path, false, 0, ""});
+        // By folder name or by the title of the game.
+        const auto titleOfPackage = [this](const std::string& path) {
+            const auto found = this->packages.find(path);
+            inst::offline::TitleMetadata game;
+            if (found == this->packages.end() || found->second.games.empty() || !inst::offline::TryGetMetadata(found->second.games.front(), game)) return inst::ftp::BaseName(path);
+            return game.name;
+        };
+        this->currentPath = this->usingLibrary ? this->library.root : "/";
+        names.root = this->currentPath;
+        if (query.empty()) {
+            const std::size_t start = this->currentPath == "/" ? 1 : this->currentPath.size() + 1;
+            this->entries.clear();
+            for (const auto& file : names.files) {
+                inst::ftp::Entry entry;
+                entry.name = file.path.substr(std::min(start, file.path.size()));
+                this->entries.push_back(std::move(entry));
+            }
+            this->searchTotal = this->entries.size();
+        } else this->entries = inst::ftp::SearchLibrary(names, query, titleOfPackage, kMaxSearchResults, this->searchTotal);
+        struct Keyed { int group; std::string name; inst::ftp::Entry entry; };
+        std::vector<Keyed> sorted;
+        for (auto& entry : this->entries) {
+            const auto found = this->packages.find(inst::ftp::JoinPath(this->currentPath, entry.name));
+            std::string name = inst::ftp::BaseName(entry.name);
+            for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            sorted.push_back({found != this->packages.end() && this->isForConsole(found->second) ? 0 : 1, std::move(name), std::move(entry)});
+        }
+        std::sort(sorted.begin(), sorted.end(), [](const Keyed& a, const Keyed& b) { return a.group != b.group ? a.group < b.group : a.name < b.name; });
+        for (std::size_t i = 0; i < sorted.size(); i++) this->entries[i] = std::move(sorted[i].entry);
+        this->drawBrowser(selectName);
+    }
+
+    void ftpPage::openPackage(const std::string& path) {
+        if (this->packages.count(path) == 0) return;
+        this->startOperation(Task::Package, this->profile, path, "Reading " + inst::ftp::BaseName(path) + "...");
+    }
+
+    void ftpPage::finishPackage(Operation& finished) {
+        const auto found = this->packages.find(finished.path);
+        if (found == this->packages.end()) return;
+        // Copied: a scan may replace the list while the page is open.
+        localInst::Job job;
+        job.package = found->second;
+        job.plan = inst::ftp::PlanLocalization(finished.path, finished.files);
+        const auto answer = localizationPage::Ask(job.package, job.plan, PlayablePackages());
+        if (answer.action == localizationPage::Answer::Action::None) return;
+        const bool resumeScan = this->scan && !this->scan->done;
+        const bool resumeManual = this->scanManual;
+        if (resumeScan) this->stopScan();
+        if (answer.action == localizationPage::Answer::Action::Remove) {
+            if (const auto* installedPackage = localInst::Store().Find(finished.path)) localInst::Remove(*installedPackage);
+        } else {
+            job.replace = answer.replace;
+            job.downgradeGame = answer.downgradeGame;
+            job.downgradeVersion = answer.downgradeVersion;
+            std::vector<inst::ftp::QueuedFile> queued;
+            for (const auto& file : answer.packages) queued.push_back({file, inst::config::ftpInstallToNand, false, true, true});
+            const bool ready = queued.empty() || ftpInstStuff::installFromFtp(this->profile, queued, {}, !job.plan.files.empty()).size() == queued.size();
+            if (!ready) ShowMessage("The translation was not installed", "The NSP file it needs has to be installed first.");
+            else if (!job.plan.files.empty()) localInst::Install(this->profile, job);
+        }
+        this->markCountsStale();
+        this->refreshSearch(inst::ftp::BaseName(finished.path));
+        if (resumeScan) this->startScan(resumeManual);
     }
 
     void ftpPage::leaveSearch() {
@@ -1138,6 +1262,12 @@ namespace inst::ui {
         if (id.baseTitleId != 0 && inst::offline::TryGetIconData(id.baseTitleId, data) && !data.empty()) {
             this->coverImage->SetJpegImage(data.data(), static_cast<s32>(data.size()));
             loaded = this->coverImage->IsImageValid();
+        } else if (const auto* package = this->packageAt(path)) {
+            for (const auto game : package->games) {
+                if (loaded || !inst::offline::TryGetIconData(game, data) || data.empty()) continue;
+                this->coverImage->SetJpegImage(data.data(), static_cast<s32>(data.size()));
+                loaded = this->coverImage->IsImageValid();
+            }
         }
         if (!loaded) this->coverImage->SetImage(inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
         // Loading resets the dimensions to those of the picture.
@@ -1158,6 +1288,8 @@ namespace inst::ui {
         try {
             if (op.task == Task::TestFile)
                 op.status = inst::ftp::TestRandomAccess(op.profile, op.path, op.fileSize, op.report, op.cancel);
+            else if (op.task == Task::Package)
+                op.status = inst::ftp::ListAllFiles(op.profile, op.path, op.files, op.cancel);
             else if (op.task == Task::Sync)
                 op.status = inst::ftp::SyncLibrary(op.profile, op.library, op.unreadableFolders, op.progress, op.cancel, &op.previous, *op.cache);
             else
@@ -1371,6 +1503,10 @@ namespace inst::ui {
         if (finished->status.canceled) return;
         if (!finished->status.ok) {
             ShowMessage(finished->task == Task::TestFile ? "Partial read failed" : "Connection failed", WrapText(finished->status.error));
+            return;
+        }
+        if (finished->task == Task::Package) {
+            this->finishPackage(*finished);
             return;
         }
         if (finished->task == Task::TestConnection) {

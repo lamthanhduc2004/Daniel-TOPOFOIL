@@ -6,13 +6,17 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <memory>
 #include <mutex>
+#include <set>
+#include <thread>
 #include <curl/curl.h>
 #include "util/config.hpp"
+#include "util/ftp_library.hpp"
 #include "util/ftp_transfer.hpp"
 #include "util/json.hpp"
 
@@ -322,6 +326,47 @@ namespace inst::ftp {
         return code != CURLE_WRITE_ERROR;
     }
 
+    Status ListAllFiles(const Profile& profile, const std::string& root, std::vector<LibraryFile>& files, const std::atomic<bool>& cancel)
+    {
+        constexpr std::size_t kMaxFiles = 50'000;
+        files.clear();
+        std::set<std::string> read, wanted{root};
+        const auto add = [&](const std::string& path, const std::vector<Entry>& entries) {
+            if (!read.insert(path).second) return;
+            for (const auto& entry : entries) {
+                const std::string full = JoinPath(path, entry.name);
+                if (!entry.isDirectory) files.push_back({full, entry.hasSize, entry.size, entry.modified});
+                else if (!entry.isSymlink) wanted.insert(full);
+            }
+        };
+        DirectoryLister lister(profile, cancel);
+        // One request for everything, then what it has left out.
+        if (!lister.ListTree(root, [&](TreeFolder&& folder) { add(folder.path, folder.entries); })) {
+            read.clear();
+            wanted = {root};
+            files.clear();
+        }
+        for (;;) {
+            const auto next = std::find_if(wanted.begin(), wanted.end(), [&](const std::string& path) { return read.count(path) == 0; });
+            if (next == wanted.end()) break;
+            const std::string path = *next;
+            std::vector<Entry> entries;
+            Status status;
+            for (int attempt = 0; attempt < 4; attempt++) {
+                for (int waited = 0; waited < attempt * 2000 && !cancel; waited += 100) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                if (cancel) return {false, true, "Canceled."};
+                entries.clear();
+                status = lister.List(path, entries);
+                if (status.ok || status.canceled || !status.transient) break;
+            }
+            if (!status.ok) return status;
+            add(path, entries);
+            if (files.size() > kMaxFiles) return Fail("The folder contains too many files.");
+        }
+        std::sort(files.begin(), files.end(), [](const LibraryFile& a, const LibraryFile& b) { return a.path < b.path; });
+        return {true, false, ""};
+    }
+
     Status ListDirectory(const Profile& profile, const std::string& path, std::vector<Entry>& entries, const std::atomic<bool>& cancel)
     {
         return DirectoryLister(profile, cancel).List(path, entries);
@@ -416,6 +461,13 @@ namespace inst::ftp {
         this->state->control = control;
     }
     RangeReader::~RangeReader() = default;
+
+    void RangeReader::Open(const std::string& path)
+    {
+        this->state->path = path;
+        // Otherwise the next request starts with a new connection.
+        if (this->state->request && !this->state->request->SetTarget(path, false)) this->state->request.reset();
+    }
 
     Status RangeReader::Stream(std::uint64_t offset, std::uint64_t size, const Sink& sink)
     {

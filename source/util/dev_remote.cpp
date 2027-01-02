@@ -33,6 +33,7 @@
 #include "ui/MainApplication.hpp"
 #include "util/dev_remote_server.hpp"
 #include "util/dev_speed.hpp"
+#include "util/ftp_client.hpp"
 
 // The Makefile links with --wrap for these, so the pages and Plutonium stay unchanged.
 extern "C" {
@@ -306,6 +307,97 @@ namespace inst::dev
                 for (const auto& file : library.files)
                     if (lines.size() < 60000 && file.path.find(arguments) != std::string::npos) lines += std::to_string(file.size / 1048576) + " MB  " + file.path + "\n";
                 return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
+            if (name == "TREE") {
+                // DEPTH PATH: every file below a folder of the server, not only games.
+                const auto space = arguments.find(' ');
+                const int depth = std::atoi(arguments.c_str());
+                if (space == std::string::npos || depth < 1) return {false, "Give a depth and a folder", {}};
+                std::atomic<bool> cancel{false};
+                inst::ftp::DirectoryLister lister(inst::ftp::LoadProfile(), cancel);
+                std::deque<std::pair<std::string, int>> folders{{arguments.substr(space + 1), depth}};
+                std::string lines;
+                const auto until = Now() + 50'000;
+                if (depth == 99) {
+                    // All at once, which needs only one data connection.
+                    const std::string root = arguments.substr(space + 1);
+                    const bool ok = lister.ListTree(root, [&](inst::ftp::TreeFolder&& folder) {
+                        for (const auto& entry : folder.entries)
+                            lines += (entry.isDirectory ? std::string("dir") : std::to_string(entry.size / 1024) + " KB") + "  " + inst::ftp::JoinPath(folder.path, entry.name).substr(root.size() + 1) + "\n";
+                        if (Now() > until || lines.size() > 30'000'000) cancel = true;
+                    });
+                    lines += ok && !cancel ? "... complete\n" : "... not complete\n";
+                    folders.clear();
+                }
+                while (!folders.empty() && lines.size() < 400000 && Now() < until) {
+                    const auto [path, left] = folders.front();
+                    folders.pop_front();
+                    std::vector<inst::ftp::Entry> entries;
+                    const auto status = lister.List(path, entries);
+                    if (!status.ok) { lines += "! " + path + "  " + status.error + "\n"; continue; }
+                    for (const auto& entry : entries) {
+                        const std::string full = inst::ftp::JoinPath(path, entry.name);
+                        lines += (entry.isDirectory ? std::string("dir") : std::to_string(entry.size / 1024) + " KB") + "  " + full + "\n";
+                        if (entry.isDirectory && left > 1) folders.emplace_back(full, left - 1);
+                    }
+                }
+                if (!folders.empty()) lines += "... " + std::to_string(folders.size()) + " folders not read\n";
+                return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
+            if (name == "CARD") {
+                // FOLDER: files and empty folders below a folder of the SD card.
+                if (arguments.empty() || arguments.find("..") != std::string::npos) return {false, "Give a folder", {}};
+                const std::string root = "sdmc:/" + arguments;
+                std::error_code error;
+                std::string lines;
+                int count = 0;
+                if (!std::filesystem::is_directory(root, error)) lines = "(no such folder)\n";
+                else for (std::filesystem::recursive_directory_iterator it(root, error), end; !error && it != end && count < 2000; it.increment(error), count++) {
+                    std::error_code ignored;
+                    const std::string path = it->path().string().substr(root.size());
+                    if (!it->is_directory(ignored)) lines += std::to_string(it->file_size(ignored)) + "  " + path + "\n";
+                    else if (std::filesystem::is_empty(it->path(), ignored)) lines += "empty  " + path + "\n";
+                }
+                if (lines.empty()) lines = "(empty)\n";
+                return {true, "text", std::vector<std::uint8_t>(lines.begin(), lines.end())};
+            }
+            if (name == "MANY") {
+                // CONNECTIONS SECONDS FOLDER: reads every file below a folder and discards it.
+                int connections = 0, seconds = 0;
+                std::string folder;
+                std::istringstream in(arguments);
+                in >> connections >> seconds;
+                std::getline(in >> std::ws, folder);
+                if (connections < 1 || connections > 3 || seconds < 1 || folder.empty()) return {false, "Bad arguments", {}};
+                const auto profile = inst::ftp::LoadProfile();
+                std::atomic<bool> cancel{false};
+                std::vector<std::pair<std::string, std::uint64_t>> files;
+                inst::ftp::DirectoryLister(profile, cancel).ListTree(folder, [&](inst::ftp::TreeFolder&& part) {
+                    for (const auto& entry : part.entries) if (!entry.isDirectory && entry.size > 0) files.emplace_back(inst::ftp::JoinPath(part.path, entry.name), entry.size);
+                });
+                const auto start = Now();
+                std::atomic<std::size_t> next{0}, done{0};
+                std::atomic<std::uint64_t> bytes{0};
+                std::atomic<int> retries{0};
+                std::atomic<std::int64_t> longest{0};
+                std::vector<std::thread> threads;
+                for (int i = 0; i < connections; i++) threads.emplace_back([&] {
+                    inst::ftp::StreamControl control;
+                    control.canceled = [&] { return Now() > start + seconds * 1000; };
+                    control.onRetry = [&](int) { retries++; };
+                    inst::ftp::RangeReader reader(profile, "/", control);
+                    for (std::size_t index; (index = next++) < files.size() && !control.canceled();) {
+                        const auto began = Now();
+                        reader.Open(files[index].first);
+                        if (!reader.Stream(0, files[index].second, [&](const std::uint8_t*, std::size_t size) { bytes += size; return true; }).ok) break;
+                        done++;
+                        longest = std::max<std::int64_t>(longest, Now() - began);
+                    }
+                });
+                for (auto& thread : threads) thread.join();
+                char text[160];
+                std::snprintf(text, sizeof(text), "%d of %d files, %.1f MB in %.1f s, %d retries, longest %.1f s", static_cast<int>(done), static_cast<int>(files.size()), bytes / 1048576.0, (Now() - start) / 1000.0, retries.load(), longest / 1000.0);
+                return {true, text, {}};
             }
             if (name == "HTTPS") {
                 std::string hash;

@@ -87,6 +87,14 @@ static void TestSearch()
     CHECK(SearchLibrary(library, "games other", title, 10, total).size() == 1);
 }
 
+static void TestMarks()
+{
+    CHECK(WithoutVietnameseMarks("Vi\u1EC7t h\u00F3a \u0110\u1ED3ng \u1EF9 \u1EF8 \u1EA0\u1EA1 \u1EE4\u1EF1") == "Viet hoa Dong y Y Aa Uu");
+    CHECK(WithoutVietnameseMarks("Vie\u0323t") == "Viet");
+    CHECK(WithoutVietnameseMarks("Pok\u00E9mon") == "Pok\u00E9mon");
+    CHECK(WithoutVietnameseMarks("\u30A2 Game") == "\u30A2 Game" && WithoutVietnameseMarks("").empty());
+}
+
 int main()
 {
     if (!IsCartridge("/a/Game.XCI") || !IsCartridge("b.xcz") || IsCartridge("/x.xci/Game.nsp") || IsCartridge("xci")) {
@@ -94,6 +102,7 @@ int main()
         return 1;
     }
     TestIdentify();
+    TestMarks();
     TestTitles();
     TestText();
     TestSearch();

@@ -19,6 +19,10 @@ test:
 	$(OUT)-ftp-titles
 	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_bundle_tests.cpp $(ROOT)/source/util/ftp_bundle.cpp $(ROOT)/source/util/ftp_titles.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-bundle
 	$(OUT)-ftp-bundle
+	$(CXX) $(CXXFLAGS) -DAPP_VERSION=\"test\" -DFTP_LIBRARY_NO_NETWORK -I$(ROOT)/include ftp_localization_tests.cpp $(ROOT)/source/util/ftp_localization.cpp $(ROOT)/source/util/ftp_titles.cpp $(ROOT)/source/util/ftp_library.cpp $(ROOT)/source/util/ftp_listing.cpp -o $(OUT)-ftp-localization
+	$(OUT)-ftp-localization
+	$(CXX) $(CXXFLAGS) -I$(ROOT)/include mod_store_tests.cpp $(ROOT)/source/util/mod_store.cpp -o $(OUT)-mod-store
+	$(OUT)-mod-store $(OUT)-mod-store.txt
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include dev_remote_tests.cpp $(ROOT)/source/util/dev_remote_server.cpp -o $(OUT)-dev-remote
 	$(OUT)-dev-remote $(OUT)-dev-remote.txt
 	$(CXX) $(CXXFLAGS) -I$(ROOT)/include grid_position_tests.cpp -o $(OUT)-grid

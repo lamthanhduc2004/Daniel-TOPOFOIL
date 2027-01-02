@@ -57,3 +57,19 @@ Result nsPushApplicationRecord(u64 application_id, NsApplicationRecordType last_
         .buffers = { { content_records, count * sizeof(*content_records) }
     });
 }
+
+Result nsListApplicationRecordContentMeta(u64 offset, u64 application_id, ContentStorageRecord *out_records, size_t out_size, u32 *entries_read) {
+    struct {
+        u64 offset;
+        u64 application_id;
+    } in = { offset, application_id };
+
+    return serviceDispatchInOut(&g_nsAppManSrv, 17, in, *entries_read,
+        .buffer_attrs = { SfBufferAttr_HipcMapAlias | SfBufferAttr_Out },
+        .buffers = { { out_records, out_size }
+    });
+}
+
+Result nsDeleteApplicationRecord(u64 application_id) {
+    return serviceDispatchIn(&g_nsAppManSrv, 27, application_id);
+}

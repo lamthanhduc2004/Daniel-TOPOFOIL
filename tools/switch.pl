@@ -18,6 +18,9 @@
 #   installed            titles on the console and what the server has for them
 #   dryrun [off]         installations stop after reading the file; counts the files on the SD card
 #   find TEXT            files in the saved list whose path contains the text
+#   tree DEPTH FOLDER    every file below a folder of the FTP server, not only games
+#   card FOLDER          files below a folder of the SD card
+#   many N SECONDS FOLDER  speed of reading many files with N connections
 #   https URL            downloads with a certificate check, as app updates do; shows the SHA-256
 #   leak                 does not close the ssl service this time; see "free handles" of ping
 #   pretend TITLE_ID     lists updates and DLC as if this game were installed
@@ -75,7 +78,7 @@ sub request_once {
     binmode $socket;
     local $SIG{PIPE} = 'IGNORE';
     local $SIG{ALRM} = sub { die "No answer in time\n" };
-    alarm 90;
+    alarm 110;
     print $socket "$line\n";
     print $socket $body if defined $body;
     $socket->flush;
@@ -199,13 +202,13 @@ sub run {
         print $file $data;
         close $file;
         print "$path (", length $data, " bytes)\n";
-    } elsif ($name eq 'find') {
-        print +(request("FIND @rest"))[1];
+    } elsif ($name eq 'find' || $name eq 'tree' || $name eq 'card') {
+        print +(request(uc($name) . " @rest"))[1];
     } elsif ($name eq 'log' || $name eq 'installed') {
         print +(request(uc $name))[1];
     } elsif ($name eq 'ping' || $name eq 'quit') {
         print +(request(uc $name))[0], "\n";
-    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|unsigned|offline|version|dryrun|https)$/) {
+    } elsif ($name =~ /^(download|parallel|write|network|mode|content|queue|pretend|leak|many|unsigned|offline|version|dryrun|https)$/) {
         print "$name @rest: ", (request(join ' ', uc $name, @rest))[0], "\n";
     } elsif ($name eq 'receive') {
         my $size = ($rest[0] || 50) * 1024 * 1024;

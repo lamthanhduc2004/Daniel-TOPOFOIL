@@ -27,6 +27,10 @@ namespace inst::ftp {
     // name when the ID is missing or the lookup does not know it.
     std::string PackageTitle(const std::string& path, const TitleLookup& lookup);
 
+    // The font of the console lacks most Vietnamese letters. Text that contains
+    // one of them is returned without marks, other text as it is.
+    std::string WithoutVietnameseMarks(const std::string& text);
+
     // Text measured in columns: East Asian characters take two.
     std::string FitColumns(const std::string& text, std::size_t columns);
     // Joins name and suffix within that width. A last "[...]" of the name stays

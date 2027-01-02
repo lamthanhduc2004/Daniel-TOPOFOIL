@@ -102,6 +102,35 @@ namespace inst::ftp {
         return name;
     }
 
+    std::string WithoutVietnameseMarks(const std::string& text)
+    {
+        struct Letter { char16_t code; char plain; };
+        static constexpr Letter kLetters[] = {
+            {0xC0,'A'},{0xC1,'A'},{0xC2,'A'},{0xC3,'A'},{0xC8,'E'},{0xC9,'E'},{0xCA,'E'},{0xCC,'I'},{0xCD,'I'},{0xD2,'O'},{0xD3,'O'},{0xD4,'O'},{0xD5,'O'},{0xD9,'U'},{0xDA,'U'},{0xDD,'Y'},
+            {0xE0,'a'},{0xE1,'a'},{0xE2,'a'},{0xE3,'a'},{0xE8,'e'},{0xE9,'e'},{0xEA,'e'},{0xEC,'i'},{0xED,'i'},{0xF2,'o'},{0xF3,'o'},{0xF4,'o'},{0xF5,'o'},{0xF9,'u'},{0xFA,'u'},{0xFD,'y'},
+            {0x102,'A'},{0x103,'a'},{0x110,'D'},{0x111,'d'},{0x128,'I'},{0x129,'i'},{0x168,'U'},{0x169,'u'},{0x1A0,'O'},{0x1A1,'o'},{0x1AF,'U'},{0x1B0,'u'}};
+        // Capital and small letters take turns from U+1EA0 on.
+        static constexpr char kMarked[] = "AAAAAAAAAAAAEEEEEEEEIIOOOOOOOOOOOOUUUUUUUYYYY";
+        std::string plain;
+        bool found = false;
+        for (std::size_t i = 0; i < text.size();) {
+            const auto byte = [&](std::size_t at) { return at < text.size() ? static_cast<unsigned char>(text[at]) : 0u; };
+            const std::size_t length = byte(i) < 0x80 ? 1 : byte(i) < 0xE0 ? 2 : byte(i) < 0xF0 ? 3 : 4;
+            const unsigned code = length == 2 ? (byte(i) & 0x1F) << 6 | (byte(i + 1) & 0x3F) : length == 3 ? (byte(i) & 0x0F) << 12 | (byte(i + 1) & 0x3F) << 6 | (byte(i + 2) & 0x3F) : 0;
+            char letter = 0;
+            if (code >= 0x1EA0 && code <= 0x1EF9) {
+                letter = kMarked[(code - 0x1EA0) / 2];
+                if (code % 2 != 0) letter = static_cast<char>(letter + 32);
+            } else for (const auto& known : kLetters) if (known.code == code) letter = known.plain;
+            const bool mark = code >= 0x300 && code <= 0x36F; // Written after its letter.
+            if (mark || code >= 0x1EA0 || (code >= 0x102 && code <= 0x1B0 && letter != 0)) found = found || mark || letter != 0;
+            if (letter != 0) plain += letter;
+            else if (!mark) plain += text.substr(i, length);
+            i += length;
+        }
+        return found ? plain : text;
+    }
+
     std::string FitColumns(const std::string& text, std::size_t columns)
     {
         if (columns < 4 || CountColumns(text) <= columns) return text;

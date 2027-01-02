@@ -13,6 +13,7 @@
 #include "util/ftp_bundle.hpp"
 #include "util/ftp_client.hpp"
 #include "util/ftp_library.hpp"
+#include "util/ftp_localization.hpp"
 #include "util/ftp_queue.hpp"
 #include "util/theme.hpp"
 
@@ -58,9 +59,9 @@ namespace inst::ui {
             Rectangle::Ref batteryCap;
         private:
             enum class View { Form, Browser, Actions };
-            enum Side { SideGames, SideNewGames, SideUpdates, SideDlc, SideQueue, SideFiles, SideOther, SideOptions, SideCount };
+            enum Side { SideGames, SideNewGames, SideUpdates, SideDlc, SideLocal, SideQueue, SideFiles, SideOther, SideOptions, SideCount };
             enum class Action { SelectAll, Clear, Names, Rescan, Connection, TestRead };
-            enum class Task { Browse, TestConnection, TestFile, Sync };
+            enum class Task { Browse, TestConnection, TestFile, Sync, Package };
             // Written by the worker before done is set, read by the UI afterwards.
             struct Operation {
                 Task task = Task::Browse;
@@ -71,6 +72,7 @@ namespace inst::ui {
                 inst::ftp::Status status;
                 std::vector<inst::ftp::Entry> entries;
                 inst::ftp::RandomAccessReport report;
+                std::vector<inst::ftp::LibraryFile> files; // Of a translation.
                 inst::ftp::Library library;
                 inst::ftp::Library previous; // Lets a scan skip unchanged folders.
                 std::size_t unreadableFolders = 0;
@@ -92,8 +94,19 @@ namespace inst::ui {
             std::vector<inst::ftp::Entry> entries;
             std::vector<inst::ftp::LibraryFile> selectedFiles; // Kept while changing folders.
             std::string searchQuery;     // Not empty: entries are search results.
-            enum class NewList { None, All, Games, Updates, Dlc };
+            enum class NewList { None, All, Games, Updates, Dlc, Local };
             NewList newList = NewList::None; // All games, or what the console lacks, instead of a folder.
+            // Translations by folder, as of the saved list with this date.
+            std::map<std::string, inst::ftp::LocalizationPackage> packages;
+            std::int64_t packagesOf = -1;
+            inst::ftp::InstalledVersions installed; // As of the last count.
+            void findPackages();
+            bool showsPackages() const { return this->newList == NewList::Local || (!this->searchQuery.empty() && this->searchReturnList == NewList::Local); }
+            const inst::ftp::LocalizationPackage* packageAt(const std::string& path) const;
+            bool isForConsole(const inst::ftp::LocalizationPackage& package) const;
+            void listPackages(const std::string& query, const std::string& selectName);
+            void openPackage(const std::string& path);
+            void finishPackage(Operation& finished);
             NewList searchReturnList = NewList::None; // List the search was started from.
             std::string searchReturnPath; // The folder to return to.
             std::vector<inst::ftp::Entry> searchReturnEntries; // The same without a saved list.
