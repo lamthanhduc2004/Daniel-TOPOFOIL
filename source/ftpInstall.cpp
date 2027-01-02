@@ -177,6 +177,7 @@ namespace ftpInstStuff {
             }
             const bool someFailed = !reasons.empty() && !inst::ui::instPage::failedQueueItems().empty();
 
+            inst::ui::instPage::clearProgressDetailText();
             inst::ui::instPage::finishInstall();
             if (!previousClockValues.empty()) {
                 inst::util::setClockSpeed(0, previousClockValues[0]);

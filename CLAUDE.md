@@ -118,6 +118,11 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **A cài các file đã chọn, nếu có**, nên lựa chọn bị xoá khi bắt đầu cài. File chưa cài được đã nằm trong hàng chờ.
 - **Khung quanh dòng đang chọn và ô đánh dấu do `inst::theme::Menu` tự vẽ**, không đổi biểu tượng, nên không phải dựng lại danh sách.
 - **Trong bản thử, máy tính đóng kết nối trước, không phải Switch.** Bên đóng trước còn giữ kết nối một lúc; Switch hết chỗ sau khoảng 30 lệnh và từ chối các lệnh tiếp theo.
+- **Màu sắc nằm ở một chỗ**: bảng `kBuiltIn` và các hằng bên dưới trong `source/util/theme.cpp`. Các trang vẫn gọi mã màu đỏ cũ của bản gốc (`#170909`, `#FF4D4D`...), và `Palette` đổi sang màu mới, nhờ vậy file theme của người dùng vẫn chạy. Vạch màu dưới thanh tiêu đề nằm trong `background.jpg` (dòng 72–74).
+- **Chế độ OLED (nền đen) giờ tắt mặc định** và lưu bằng khoá `oledBlack`. Khoá cũ `oledMode` mặc định là bật nên không cho biết người dùng có chọn nó hay không.
+- **Hộp thoại do app tự vẽ** (`source/ui/dialog.cpp`), vì hộp thoại của Plutonium luôn trắng và nhận cả cú chạm đã mở nó. Tham số `expired` làm câu hỏi tự đóng khi không còn ý nghĩa.
+- **Không mở hộp thoại hay việc dài trước khi `IsShown()`**: lúc đó app đang sáng dần, mọi thứ mở ra sẽ tối suốt.
+- **Logo tự vẽ** (`logo.png`, 480×93, nguồn ở `tools/art`): nhân vật riêng, không dùng nhân vật của game có thật.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
 - **Ngày sửa thư mục chỉ được tin khi đã cũ hơn 2 ngày**, vì file có thể đang được chép dở. Mỗi 7 ngày quét lại toàn bộ.
 - **Dữ liệu tên và ảnh offline không có khoá**, nên phần FTP chỉ dùng nó trên luồng giao diện.
@@ -127,19 +132,24 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
 
-Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC (update và DLC mới chỉ xem bằng lệnh `pretend`, vì máy chưa có game nào cần); cài một file XCI 1,5 GB có game, update và 2 DLC. Ba lựa chọn bỏ bớt update hay DLC mới chỉ chạy bằng `dryrun`.
+Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài game kèm update và nhiều DLC (file NSP/NSZ riêng) trong một lần; phát hiện rồi cài update và DLC còn thiếu; thêm game vào hàng chờ khi đang cài; huỷ giữa chừng rồi cài tiếp sau khi mở lại app; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC; cài một file XCI 1,5 GB có game, update và 2 DLC. Ba lựa chọn bỏ bớt update hay DLC mới chỉ chạy bằng `dryrun`.
 
 Cũng đã xác nhận: tự cập nhật từ 1.5.1 lên 1.6.0 qua bản phát hành trên GitHub.
 
-Chưa được xác nhận trên Switch: huỷ khi đang tải bản cập nhật, cài DLC từ file NSP riêng, thêm file vào hàng chờ khi đang cài, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
+Chưa được xác nhận trên Switch: huỷ khi đang tải bản cập nhật app, file lớn hơn 4 GB, Wi-Fi bị ngắt khi đang cài. FTPS chưa được thử ở đâu cả.
 
 Lỗi 2011-0102, chương trình 0100000000000024 (`ssl`), đã gặp hai lần khi bản thử khởi động lại. Mã này là hết bộ nhớ cho các kết nối tới `ssl`; app không đóng chúng khi thoát. Đã sửa (`inst::curl::Stop`) và đo trên Switch: số `free handles at start` của lệnh `ping` không giảm sau mỗi lần `load`; lệnh `leak` cố ý không đóng thì giảm 4. Nếu số này lại giảm dần thì có dịch vụ khác chưa được đóng.
+
+Đã sửa: cài tiếp hàng chờ ngay khi mở app thì đứng mãi ở 0%. `NUM_BUFFER_SEGMENTS` chỉ được đặt sau khi trang đầu chạy xong, nên trước đó bộ đệm ghi không có chỗ nào.
+
+Thêm game bằng nút + khi đang cài không qua màn hình cài, mà dùng lựa chọn update và DLC đã nhớ.
 
 Giao diện mới, mỗi bước thử trên Switch rồi mới làm bước sau:
 
 1. Nút bấm, màn hình cài, khung chọn: xong, sẽ có trong 1.6.1.
 2. Menu bên trái, mở app vào thẳng danh sách game trên NAS, thoát có hỏi lại, nút của các nguồn khác theo cùng ý nghĩa: xong. Chưa thử trên Switch: cài từ thẻ SD, và các trang USB, LAN, ổ USB, Remote.
 3. Lưới ảnh bìa, nút − đổi giữa lưới và danh sách: đã viết xong và thử trên Switch (di chuyển, chọn, nhảy trang, tìm kiếm, mở màn hình cài, thêm vào hàng chờ). Cảm ứng ở lưới, danh sách và menu trái đã thử bằng lệnh `touch`; chưa thử lại bằng tay.
+4. Màu mới (nền xanh tím, khung bo góc, màu nhấn ngọc và vàng), logo mới, hộp thoại tối: xong, đã xem trên Switch. Chưa xem: các trang USB, LAN, Remote.
 
 Kế hoạch chức năng, làm giống Tinfoil:
 

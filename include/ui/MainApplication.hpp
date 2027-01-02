@@ -38,7 +38,8 @@ namespace inst::ui {
             // Call after drawing frames from inside an input handler. Otherwise the
             // rest of the current frame is drawn on top of the last of them.
             void RestartFrame();
-            int CreateShowDialog(const std::string& title, const std::string& content, std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon = "");
+            int CreateShowDialog(const std::string& title, const std::string& content, std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon = "",
+                std::function<bool()> expired = {}); // Closes by itself with -1 once expired() is true.
             // The games of the server or, before one has been set up, the other sources.
             void LoadStartPage();
             void AskExit();

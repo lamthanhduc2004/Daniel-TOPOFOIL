@@ -34,6 +34,10 @@ namespace inst::ui {
         constexpr std::size_t kMaxSearchResults = 500;
         constexpr int kSideWidth = 250;
         constexpr int kSideRowHeight = 56;
+        constexpr int kSideY = 152;
+        constexpr int kListY = 144; // 10 rows of 50.
+        constexpr int kCardY = 140;
+        constexpr int kCardHeight = 510;
         constexpr int kListWidth = 690; // The rest of the screen describes the focused file.
         constexpr int kRowColumns = 47;
         constexpr int kGridY = 185;
@@ -88,12 +92,12 @@ namespace inst::ui {
         const auto topColor = inst::theme::Color("header", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#170909FF"));
         const auto infoColor = inst::theme::Color("panel", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#17090980"));
         const auto botColor = inst::theme::Color("footer", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#17090980"));
-        this->topRect = Rectangle::New(0, 0, 1280, 74, topColor);
+        this->topRect = Rectangle::New(0, 0, 1280, 72, topColor);
         this->infoRect = Rectangle::New(0, 75, 1280, 60, infoColor);
         this->botRect = Rectangle::New(0, 660, 1280, 60, botColor);
         const std::string version = "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta));
-        this->titleImage = Image::New(inst::config::gayMode ? -113 : 0, -8, inst::theme::Asset("romfs:/images/logo.png"));
-        this->appVersionText = TextBlock::New(inst::config::gayMode ? 367 : 480, 29, version, 22);
+        this->titleImage = Image::New(0, -8, inst::theme::Asset("romfs:/images/logo.png"));
+        this->appVersionText = TextBlock::New(486, 29, version, 22);
         this->titleImage->SetWidth(480);
         this->titleImage->SetHeight(93);
         this->appVersionText->SetColor(COLOR("#FFFFFFFF"));
@@ -124,15 +128,17 @@ namespace inst::ui {
         this->pageInfoText->SetColor(COLOR("#FFFFFFFF"));
         this->butText = TextBlock::New(10, 678, kFormHints, 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
-        this->menu = inst::theme::Menu::New(0, 136, 1280, COLOR("#FFFFFF00"), 50, 10, 22);
-        this->side = inst::theme::Menu::New(0, 136, kSideWidth, inst::theme::Color("panel", COLOR("#FFFFFF10")), kSideRowHeight, SideCount, 22);
+        this->menu = inst::theme::Menu::New(0, kListY, 1280, COLOR("#FFFFFF00"), 50, 10, 22);
+        this->side = inst::theme::Menu::New(8, kSideY, kSideWidth - 16, COLOR("#FFFFFF00"), kSideRowHeight, SideCount, 22);
         this->side->SetOnFocusColor(inst::theme::Color("highlight", COLOR("#FFFFFF44")));
         for (const char* name : {"Games", "New games", "Updates", "DLC", "Queue", "File browser", "Other sources", "Options"}) {
             auto row = pu::ui::elm::MenuItem::New(name);
             row->SetColor(COLOR("#FFFFFFFF"));
             this->side->AddItem(row);
-            auto count = TextBlock::New(0, 136 + static_cast<int>(this->sideCounts.size()) * kSideRowHeight + 18, "", 18);
-            count->SetColor(COLOR("#FFFFFF99"));
+            auto count = TextBlock::New(0, kSideY + static_cast<int>(this->sideCounts.size()) * kSideRowHeight + 18, "", 18);
+            // What is waiting for the user stands out.
+            const auto place = this->sideCounts.size();
+            count->SetColor(COLOR(place == SideUpdates ? "#FF7777FF" : place == SideDlc ? "#FF9999FF" : place == SideQueue ? "#8FB0FFFF" : "#A8A8B8FF"));
             this->sideCounts.push_back(count);
         }
         this->side->SetActive(false);
@@ -173,11 +179,17 @@ namespace inst::ui {
         this->Add(this->ipText);
         this->Add(this->butText);
         this->Add(this->pageInfoText);
+        this->sideCard = Rectangle::New(8, kCardY, kSideWidth - 16, kCardHeight, COLOR("#17171CD0"), 16);
+        this->listCard = Rectangle::New(kSideWidth, kCardY, 0, kCardHeight, COLOR("#17171CD0"), 16);
+        this->detailCard = Rectangle::New(kSideWidth + kListWidth + 8, kCardY, 1272 - kSideWidth - kListWidth - 8, kCardHeight, COLOR("#17171CD0"), 16);
+        this->Add(this->sideCard);
+        this->Add(this->listCard);
+        this->Add(this->detailCard);
         this->Add(this->menu);
         this->Add(this->side);
         for (auto& count : this->sideCounts) this->Add(count);
-        this->coverImage = Image::New(982, 156, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
-        this->detailText = TextBlock::New(956, 430, "", 20);
+        this->coverImage = Image::New(982, 158, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
+        this->detailText = TextBlock::New(964, 430, "", 20);
         this->detailText->SetColor(COLOR("#FFFFFFFF"));
         this->emptyText = TextBlock::New(kSideWidth + 40, 160, "", 22);
         this->emptyText->SetColor(COLOR("#FFFFFFAA"));
@@ -265,14 +277,18 @@ namespace inst::ui {
 
     void ftpPage::setSideVisible(bool visible) {
         this->side->SetVisible(visible);
+        this->sideCard->SetVisible(visible);
+        this->detailCard->SetVisible(visible && !this->showsGrid());
+        this->listCard->SetX(visible ? kSideWidth : 8);
+        this->listCard->SetWidth(!visible ? 1264 : this->showsGrid() ? 1272 - kSideWidth : kListWidth);
         for (auto& count : this->sideCounts) count->SetVisible(visible);
         this->emptyText->SetVisible(false);
         const bool covers = visible && this->showsGrid();
         this->grid->SetVisible(covers);
         this->gridTitle->SetVisible(covers);
         this->menu->SetVisible(!covers);
-        this->menu->SetX(visible ? kSideWidth : 0);
-        this->menu->SetWidth(visible ? kListWidth : 1280);
+        this->menu->SetX(visible ? kSideWidth + 4 : 12);
+        this->menu->SetWidth(visible ? kListWidth - 8 : 1256);
     }
 
     void ftpPage::focusSide(bool active) {
@@ -362,7 +378,7 @@ namespace inst::ui {
             this->queueAddMode ? 0 : this->savedQueue().size()};
         for (std::size_t i = 0; i < std::size(counts); i++) {
             this->sideCounts[i]->SetText(i == SideQueue && counts[i] == 0 ? "" : std::to_string(counts[i]));
-            this->sideCounts[i]->SetX(kSideWidth - 16 - this->sideCounts[i]->GetTextWidth());
+            this->sideCounts[i]->SetX(kSideWidth - 26 - this->sideCounts[i]->GetTextWidth());
         }
 #ifdef DEV_REMOTE
         inst::dev::Log("Counting the lists took %d ms", static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count()));
@@ -1466,7 +1482,8 @@ namespace inst::ui {
             return;
         }
 
-        if (!this->queueOffered && !this->queueAddMode && this->view == View::Browser && this->browserLoaded) {
+        // Not while the app fades in: whatever opens then stays dark.
+        if (!this->queueOffered && mainApp->IsShown() && !this->queueAddMode && this->view == View::Browser && this->browserLoaded) {
             this->queueOffered = true;
             if (!this->savedQueue().empty()) {
                 this->offerQueue();
@@ -1482,8 +1499,9 @@ namespace inst::ui {
                 this->touchTapActive = true;
                 this->touchTapSince = now;
                 this->touchTapFocus = this->focusedIndex(); // The list has not seen this touch yet.
-                this->touchTapMoved = Pos.Y < 136 || (this->showsGrid() ? Pos.X >= kSideWidth && this->grid->TileAt(Pos.X, Pos.Y) < 0 :
-                    Pos.Y >= 636 || (this->view == View::Browser && Pos.X >= kSideWidth + kListWidth));
+                this->touchTapMoved = Pos.Y < kListY || (this->showsGrid() ? Pos.X >= kSideWidth && this->grid->TileAt(Pos.X, Pos.Y) < 0 :
+                    Pos.Y >= kListY + 500 || (Pos.X >= (this->view == View::Browser ? kSideWidth : 0) && // Below the last row.
+                        this->menu->GetVisibleTopIndex() + (Pos.Y - kListY) / 50 >= static_cast<s32>(this->menu->GetItems().size())) || (this->view == View::Browser && Pos.X >= kSideWidth + kListWidth));
                 // This touch only stops the list.
                 if (this->showsGrid() ? this->grid->IsScrollingFast() : this->menu->IsScrollingFast()) this->touchTapMoved = true;
                 if (this->sideActive && Pos.X >= kSideWidth) this->focusSide(false);
@@ -1502,7 +1520,7 @@ namespace inst::ui {
             const bool onSide = this->view == View::Browser && this->touchTapStartX < kSideWidth;
             if (onSide) {
                 const int index = this->side->GetSelectedIndex();
-                if (this->touchTapMoved || this->touchTapStartY >= 136 + SideCount * kSideRowHeight) this->syncSide();
+                if (this->touchTapMoved || this->touchTapStartY >= kSideY + SideCount * kSideRowHeight) this->syncSide();
                 else this->openSide(index);
                 return;
             }

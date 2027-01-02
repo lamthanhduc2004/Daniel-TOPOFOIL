@@ -84,7 +84,7 @@ namespace tin::install
                         eta = text;
                     }
                     const std::string speed = Megabytes(m_speed) + " MB/s";
-                    inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + m_name + "inst.info_page.at"_lang + speed);
+                    inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + m_name);
                     inst::ui::instPage::setInstBarPerc(done / total * 100.0);
                     inst::ui::instPage::setProgressDetailText("Downloaded " + Megabytes(done) + " / " + Megabytes(total) + " MB • Down " + speed + WriteSpeed() + " • ETA " + eta);
                 }
@@ -122,15 +122,18 @@ namespace tin::install
     // The calling thread downloads while a second one writes to storage, so a
     // slow write does not stall the network until the buffer is full.
     void FtpSource::StreamToPlaceholder(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId ncaId,
-        const std::string& name, u64 offset, u64 size)
+        u64 offset, u64 size)
     {
+        // The names of the parts mean nothing to the user.
+        const std::string part = "part " + std::to_string(++m_parts);
         tin::data::BufferedPlaceholderWriter writer(contentStorage, ncaId, size);
-        Progress progress(writer, name);
+        Progress progress(writer, part);
         std::atomic<bool> stop{false};
         std::exception_ptr writeError;
         const auto pause = [] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); };
 
-        inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + name);
+        inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + part);
+        inst::ui::instPage::setProgressDetailText("Waiting for the server...");
         inst::ui::instPage::setInstBarPerc(0);
         std::thread writeThread([&] {
             try {
@@ -181,13 +184,13 @@ namespace tin::install
         ThrowOnFailure(status);
         writer.close();
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setProgressDetailText("Install complete");
+        inst::ui::instPage::setProgressDetailText("Finishing...");
     }
 
     void FTPNSP::StreamToPlaceholder(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId placeholderId)
     {
         const PFS0FileEntry* entry = this->GetFileEntryByNcaId(placeholderId);
-        m_source.StreamToPlaceholder(contentStorage, placeholderId, this->GetFileEntryName(entry), this->GetDataOffset() + entry->dataOffset, entry->fileSize);
+        m_source.StreamToPlaceholder(contentStorage, placeholderId, this->GetDataOffset() + entry->dataOffset, entry->fileSize);
     }
 
     void FTPNSP::BufferData(void* buf, off_t offset, size_t size)
@@ -198,7 +201,7 @@ namespace tin::install
     void FTPXCI::StreamToPlaceholder(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId placeholderId)
     {
         const HFS0FileEntry* entry = this->GetFileEntryByNcaId(placeholderId);
-        m_source.StreamToPlaceholder(contentStorage, placeholderId, this->GetFileEntryName(entry), this->GetDataOffset() + entry->dataOffset, entry->fileSize);
+        m_source.StreamToPlaceholder(contentStorage, placeholderId, this->GetDataOffset() + entry->dataOffset, entry->fileSize);
     }
 
     void FTPXCI::BufferData(void* buf, off_t offset, size_t size)

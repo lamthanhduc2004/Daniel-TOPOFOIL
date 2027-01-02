@@ -17,9 +17,10 @@ namespace tin::install
 
             void Read(void* buf, u64 offset, size_t size);
             void StreamToPlaceholder(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId ncaId,
-                const std::string& name, u64 offset, u64 size);
+                u64 offset, u64 size);
         private:
             inst::ftp::RangeReader m_reader;
+            int m_parts = 0;
     };
 
     class FTPNSP : public nsp::NSP

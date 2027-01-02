@@ -1,0 +1,71 @@
+<!DOCTYPE html><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}svg{display:block}</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="93" viewBox="0 0 480 93">
+<defs>
+<linearGradient id="cy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9FFF4"/><stop offset=".5" stop-color="#4BE8CE"/><stop offset="1" stop-color="#1FA9B8"/></linearGradient>
+<linearGradient id="tp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3B8"/><stop offset=".5" stop-color="#FFC95C"/><stop offset="1" stop-color="#FF8A5C"/></linearGradient>
+<linearGradient id="fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B9A4FF"/><stop offset="1" stop-color="#7A5CF0"/></linearGradient>
+<linearGradient id="vis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#253070"/><stop offset="1" stop-color="#141838"/></linearGradient>
+<radialGradient id="coin" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#FFF6BF"/><stop offset=".55" stop-color="#FFD04A"/><stop offset="1" stop-color="#F29A2E"/></radialGradient>
+</defs>
+<!-- mascot: an imp in a visor, with a controller -->
+<g stroke="#12153A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <!-- tail -->
+  <path d="M74 66 C92 68 95 53 88 46 L95 46 L90 35 L80 42 L85 46 C88 54 82 60 72 58 Z" fill="#7A5CF0"/>
+  <!-- ears -->
+  <path d="M20 37 L13 12 L37 24 Z" fill="url(#fur)"/><path d="M68 37 L77 12 L52 24 Z" fill="url(#fur)"/>
+  <path d="M22 29 L18.500 19 L29 25 Z" fill="#FF9DBB" stroke="none"/><path d="M67 29 L71.500 19 L61 25 Z" fill="#FF9DBB" stroke="none"/>
+  <!-- head -->
+  <path d="M44 19 C66 19 77 31 77 45 C77 60 64 69 44 69 C24 69 12 60 12 45 C12 31 23 19 44 19 Z" fill="url(#fur)"/>
+  <path d="M38 20 C39 13 46 11 49 13 C46 14 46 17 48 19 Z" fill="#FFC95C"/>
+  <!-- visor -->
+  <path d="M19 35 H70 C74 35 75 38 74.500 42 C74 49 70 52 64 52 H51 L44.500 47 L38 52 H25 C18 52 15 49 14.500 42 C14 38 15 35 19 35 Z" fill="url(#vis)"/>
+</g>
+<!-- eyes: a pixel heart look and a wink -->
+<g fill="#4BE8CE"><rect x="24" y="39" width="10" height="9" rx="2.500"/><rect x="26" y="40.500" width="3.500" height="3.500" rx="1" fill="#fff"/></g>
+<path d="M55 45.500 L60.500 40.500 L66 45.500" fill="none" stroke="#4BE8CE" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M21 37.500 H30" stroke="#8FA0FF" stroke-width="1.600" stroke-linecap="round" opacity=".7"/>
+<!-- grin -->
+<path d="M34 55 C39 59 50 59 56 54 C55 63 49 66 44 66 C39 66 35 62 34 55 Z" fill="#4A1840" stroke="#12153A" stroke-width="2.200" stroke-linejoin="round"/>
+<path d="M40.500 63.500 C43 60.500 48 60.500 51 63 C48 66 43 66 40.500 63.500 Z" fill="#FF7FA6"/>
+<path d="M37 57.200 L39.500 61.500 L42 58.300 Z" fill="#fff"/>
+<ellipse cx="25" cy="57" rx="4.500" ry="2.600" fill="#FF9DBB" opacity=".85"/><ellipse cx="65" cy="57" rx="4.500" ry="2.600" fill="#FF9DBB" opacity=".85"/>
+<!-- controller -->
+<g stroke="#12153A" stroke-width="2.600" stroke-linejoin="round">
+  <path d="M26 67 H62 C69 67 73 74 73 80 C73 86 66 87 63 82 L60 79 H28 L25 82 C22 87 15 86 15 80 C15 74 19 67 26 67 Z" fill="#FFC95C"/>
+</g>
+<path d="M32 69.800 v7 M28.500 73.300 h7" stroke="#12153A" stroke-width="2.600" stroke-linecap="round"/>
+<circle cx="54.500" cy="75" r="2.100" fill="#FF6F91"/><circle cx="60" cy="71.800" r="2.100" fill="#35C9B4"/>
+<circle cx="19.500" cy="70" r="4.600" fill="#B9A4FF" stroke="#12153A" stroke-width="2.200"/><circle cx="69" cy="70" r="4.600" fill="#B9A4FF" stroke="#12153A" stroke-width="2.200"/>
+<!-- lettering -->
+<g id="w"></g>
+<script>
+const NS="http://www.w3.org/2000/svg",g=document.getElementById("w");
+function add(t,a,p=g){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+const cv=document.createElement("canvas").getContext("2d");
+const F="'Segoe UI Black'";
+let x=100;const items=[];
+function word(s,size,fill,track,base){[...s].forEach((c,i)=>{cv.font=`900 ${size}px ${F}`;const w=cv.measureText(c).width;
+  items.push({c,x:x+w/2,w,size,fill,r:[-5,4,-3,5,-4,3,-5,4][i%8],y:base+[0,-2.5,1.5,-1.5,2,-2,1,-1][i%8]});x+=w+track})}
+word("CYBER",40,"url(#cy)",-1.5,61);x+=2;
+items.push({c:"-",x:x+5,w:10,size:34,fill:"#FF8FB0",r:0,y:57});x+=13;
+word("TOPOFOIL",45,"url(#tp)",-2,62);
+document.title=x;
+let o=0;
+function draw(layer){let o=0;for(const i of items){const e=add("g",{transform:`translate(${i.x} ${i.y}) rotate(${i.r})`});
+ if(i.c=="O"&&i.size==45){const cy=-i.size*.35,n=o++,r=15.5;
+  if(layer<2){add("circle",{cx:0,cy:cy+(layer?0:3.5),r:r+(4),fill:layer?"#12153A":"#0B0D28"},e);continue}
+  if(n==0){add("circle",{cx:0,cy,r,fill:"#FF6F91"},e);add("path",{d:`M-10 ${cy-6} A12 12 0 0 1 4 ${cy-11}`,stroke:"#FFC3D3","stroke-width":2.6,fill:"none","stroke-linecap":"round"},e);
+    add("path",{d:`M0 ${cy-7} V${cy+7} M-7 ${cy} H7`,stroke:"#fff","stroke-width":6.4,"stroke-linecap":"round"},e)}
+  if(n==1){add("circle",{cx:0,cy,r,fill:"url(#coin)"},e);add("circle",{cx:0,cy,r:11.4,fill:"none",stroke:"#E8902A","stroke-width":1.8},e);
+    let p="";for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,q=k%2?3.7:8.4;p+=(k?"L":"M")+(q*Math.cos(a))+" "+(cy+.6+q*Math.sin(a))}add("path",{d:p+"Z",fill:"#fff","stroke":"#E8902A","stroke-width":1.2,"stroke-linejoin":"round"},e)}
+  if(n==2){add("circle",{cx:0,cy,r,fill:"#4BE8CE"},e);add("path",{d:`M-10 ${cy-6} A12 12 0 0 1 4 ${cy-11}`,stroke:"#D2FFF6","stroke-width":2.6,fill:"none","stroke-linecap":"round"},e);
+    add("circle",{cx:-5,cy:cy-1,r:2.5,fill:"#12153A"},e);add("circle",{cx:5,cy:cy-1,r:2.5,fill:"#12153A"},e);add("path",{d:`M-4.500 ${cy+4.5} Q0 ${cy+9} 4.500 ${cy+4.5}`,stroke:"#12153A","stroke-width":2.3,fill:"none","stroke-linecap":"round"},e)}
+  continue}
+ const t=add("text",{"text-anchor":"middle","font-family":F,"font-weight":900,"font-size":i.size,x:0,y:layer?0:3.5},e);t.textContent=i.c;
+ if(layer<2){t.setAttribute("fill",layer?"#12153A":"#0B0D28");t.setAttribute("stroke",layer?"#12153A":"#0B0D28");t.setAttribute("stroke-width",8);t.setAttribute("stroke-linejoin","round")}else t.setAttribute("fill",i.fill)}}
+draw(0);draw(1);draw(2);
+// sparkles
+for(const [a,b,s,c] of [[232,16,5,"#FFF3B8"],[101,22,3.6,"#4BE8CE"],[x+2,21,4.6,"#FF9DBB"]])add("path",{d:`M${a} ${b-s} Q${a} ${b} ${a+s} ${b} Q${a} ${b} ${a} ${b+s} Q${a} ${b} ${a-s} ${b} Q${a} ${b} ${a} ${b-s}`,fill:c})
+</script>
+</svg>

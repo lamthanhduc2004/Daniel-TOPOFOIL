@@ -83,7 +83,7 @@ Example palettes are available in `examples/theme/`:
 
 Copy any or all of these files into `switch/CyberFoil/theme/` on the SD card, keeping their filenames. Select one in **Settings > System > Theme** to apply it immediately. These examples need no additional images and use the built-in logo and icons.
 
-The schema is specific to CyberFoil; existing Tinfoil theme JSON files need adapting. Version 1 supports shared colors, a background image, a logo/banner, and individual built-in UI image replacements across the main menu, Remote, local file browsers, installation screen, and settings. It keeps the existing geometry and fonts. Per-element border widths, border colors, and the framework's modal dialogs/system keyboard are not customized by this version.
+The schema is specific to CyberFoil; existing Tinfoil theme JSON files need adapting. Version 1 supports shared colors, a background image, a logo/banner, and individual built-in UI image replacements across the main menu, Remote, local file browsers, installation screen, and settings. It keeps the existing geometry and fonts. Per-element border widths, border colors, and the system keyboard are not customized by this version.
 
 ```json
 {

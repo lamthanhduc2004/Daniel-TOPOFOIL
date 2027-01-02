@@ -918,7 +918,7 @@ namespace inst::config {
             {"gAuthKey", gAuthKey},
             {"gayMode", gayMode},
             {"soundEnabled", soundEnabled},
-            {"oledMode", oledMode},
+            {"oledBlack", oledMode},
             {"mtpExposeAlbum", mtpExposeAlbum},
             {"usbHddShowHiddenFiles", usbHddShowHiddenFiles},
             {"themeFile", themeFile},
@@ -957,7 +957,7 @@ namespace inst::config {
         deletePrompt = true;
         gayMode = true;
         soundEnabled = true;
-        oledMode = true;
+        oledMode = false;
         mtpExposeAlbum = false;
         usbHddShowHiddenFiles = false;
         themeFile = "theme.json";
@@ -1001,7 +1001,8 @@ namespace inst::config {
             if (j.contains("gAuthKey")) gAuthKey = j["gAuthKey"].get<std::string>();
             if (j.contains("gayMode")) gayMode = j["gayMode"].get<bool>();
             if (j.contains("soundEnabled")) soundEnabled = j["soundEnabled"].get<bool>();
-            if (j.contains("oledMode")) oledMode = j["oledMode"].get<bool>();
+            // "oledMode" was on by default, so its value does not show what the user wants.
+            if (j.contains("oledBlack")) oledMode = j["oledBlack"].get<bool>();
             if (j.contains("mtpExposeAlbum")) mtpExposeAlbum = j["mtpExposeAlbum"].get<bool>();
             if (j.contains("usbHddShowHiddenFiles")) usbHddShowHiddenFiles = j["usbHddShowHiddenFiles"].get<bool>();
             if (j.contains("themeFile") && j["themeFile"].is_string()) themeFile = j["themeFile"].get<std::string>();
@@ -1036,7 +1037,7 @@ namespace inst::config {
                 "gAuthKey",
                 "gayMode",
                 "soundEnabled",
-                "oledMode",
+                "oledBlack",
                 "mtpExposeAlbum",
                 "usbHddShowHiddenFiles",
                 "themeFile",

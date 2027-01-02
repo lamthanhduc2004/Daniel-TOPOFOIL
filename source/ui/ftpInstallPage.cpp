@@ -94,26 +94,28 @@ namespace inst::ui {
             this->Add(block);
             return block;
         };
-        this->Add(pu::ui::elm::Rectangle::New(0, 0, 1280, 74, topColor));
+        this->Add(pu::ui::elm::Rectangle::New(0, 0, 1280, 72, topColor));
         this->Add(pu::ui::elm::Rectangle::New(0, 660, 1280, 60, botColor));
-        this->Add(pu::ui::elm::Rectangle::New(20, 304, kMenuX - 50, 1, COLOR("#FFFFFF55")));
+        this->Add(pu::ui::elm::Rectangle::New(8, 84, kMenuX - 24, 208, COLOR("#17171CD0"), 16));
+        this->Add(pu::ui::elm::Rectangle::New(8, 302, kMenuX - 24, 350, COLOR("#17171CD0"), 16));
+        this->Add(pu::ui::elm::Rectangle::New(kMenuX - 8, 84, 1280 - kMenuX, 568, COLOR("#17171CD0"), 16));
         this->heading = text(20, 20, 30);
         this->heading->SetText("Install from FTP");
         this->title = text(200, 100, 28);
         this->summary = text(200, 180, 20);
         this->warning = text(200, 238, 20);
-        this->warning->SetColor(COLOR("#FF4D4DFF"));
-        this->pages = text(20, 628, 18);
+        this->warning->SetColor(COLOR("#FF8A9AFF"));
+        this->pages = text(28, 622, 18);
         this->hints = text(10, 678, 20);
-        this->cover = pu::ui::elm::Image::New(20, 96, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
+        this->cover = pu::ui::elm::Image::New(24, 108, inst::theme::Asset("romfs:/images/icons/title-placeholder.png"));
         this->Add(this->cover);
         for (std::size_t i = 0; i < kRows; i++) {
             const int y = 318 + static_cast<int>(i) * 38;
-            this->rows.push_back({text(20, y, 20), text(510, y, 20), text(600, y, 20)});
+            this->rows.push_back({text(28, y, 20), text(510, y, 20), text(600, y, 20)});
         }
-        this->installButton = pu::ui::elm::Rectangle::New(kMenuX, kMenuY, 1280 - kMenuX, kMenuRowHeight, COLOR("#2FD0BD33"));
+        this->installButton = pu::ui::elm::Rectangle::New(kMenuX + 2, kMenuY, 1280 - kMenuX - 20, kMenuRowHeight, inst::theme::Color("highlight", COLOR("#2FD0BD33")), 12);
         this->Add(this->installButton);
-        this->menu = inst::theme::Menu::New(kMenuX, kMenuY, 1280 - kMenuX, COLOR("#FFFFFF00"), kMenuRowHeight, RowInstall + 1, 24);
+        this->menu = inst::theme::Menu::New(kMenuX, kMenuY, 1280 - kMenuX - 16, COLOR("#FFFFFF00"), kMenuRowHeight, RowInstall + 1, 24);
         this->menu->SetOnFocusColor(inst::theme::Color("highlight", inst::config::oledMode ? COLOR("#FFFFFF33") : COLOR("#00000033")));
         this->menu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#FFFFFF66")));
         this->Add(this->menu);
@@ -205,7 +207,7 @@ namespace inst::ui {
             auto& value = this->values[i];
             value->SetColor(lines[i].on ? COLOR("#8FB0FFFF") : COLOR("#A8A8B8FF"));
             value->SetText(lines[i].value);
-            value->SetX(1280 - 24 - value->GetTextWidth());
+            value->SetX(1280 - 40 - value->GetTextWidth());
             value->SetVisible(!lines[i].value.empty());
         }
         this->installButton->SetY(kMenuY + (static_cast<int>(lines.size()) - 1) * kMenuRowHeight);

@@ -1,0 +1,19 @@
+<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden}canvas{display:block}</style><canvas id="c" width="1280" height="720"></canvas>
+<script>
+const c=document.getElementById("c").getContext("2d");
+let g=c.createLinearGradient(0,0,1280,720);g.addColorStop(0,"#2B2760");g.addColorStop(.5,"#212757");g.addColorStop(1,"#1B3A63");
+c.fillStyle=g;c.fillRect(0,0,1280,720);
+for(const [x,y,r,k] of [[1180,90,520,"122,104,240"],[90,690,480,"60,190,190"],[700,760,420,"220,110,170"]]){
+ const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(${k},.20)`);q.addColorStop(1,`rgba(${k},0)`);c.fillStyle=q;c.fillRect(0,0,1280,720)}
+// faint game symbols
+c.lineWidth=5;c.lineCap=c.lineJoin="round";c.strokeStyle="rgba(190,200,255,.055)";
+let n=0;for(let y=120;y<720;y+=92)for(let x=(n%2?30:84);x<1290;x+=118){n++;const k=(n*7+Math.floor(y/92)*3)%4;c.save();c.translate(x,y);c.rotate(((n*37)%50-25)/57);c.beginPath();
+ if(k==0){c.moveTo(0,-13);c.lineTo(0,13);c.moveTo(-13,0);c.lineTo(13,0)}
+ if(k==1)c.arc(0,0,12,0,7);
+ if(k==2){c.moveTo(0,-14);c.lineTo(14,0);c.lineTo(0,14);c.lineTo(-14,0);c.closePath()}
+ if(k==3){for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?6.5:14;c[i?"lineTo":"moveTo"](q*Math.cos(a),q*Math.sin(a))}c.closePath()}
+ c.stroke();c.restore()}
+// the line under the header
+g=c.createLinearGradient(0,0,1280,0);g.addColorStop(0,"#4BE8CE");g.addColorStop(.45,"#7A68F0");g.addColorStop(.75,"#FF8FB0");g.addColorStop(1,"#FFC95C");
+c.fillStyle=g;c.fillRect(0,72,1280,3);
+</script>

@@ -31,7 +31,8 @@ SOFTWARE.
 
 namespace tin::data
 {
-    int NUM_BUFFER_SEGMENTS;
+    // Reduced at startup when there is little memory (applet mode).
+    int NUM_BUFFER_SEGMENTS = 128;
 
     BufferedPlaceholderWriter::BufferedPlaceholderWriter(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId ncaId, size_t totalDataSize) :
         m_totalDataSize(totalDataSize), m_contentStorage(contentStorage), m_ncaId(ncaId), m_writer(ncaId, contentStorage)

@@ -97,8 +97,8 @@ namespace inst::ui {
 
     void CoverGrid::OnRender(Renderer::Ref& drawer, s32 x, s32 y) {
         this->frame++;
-        const auto focus = inst::theme::Color("focus", inst::theme::HasColor("accent") ? inst::theme::Color("accent", {}) : pu::ui::Color::FromHex("#2FD0BDFF"));
-        const auto panel = inst::theme::Palette("#FFFFFF1A");
+        const auto focus = inst::theme::Focus();
+        const auto panel = inst::theme::Palette("#222228FF");
         const int first = this->position.FirstVisible();
         bool mayLoad = true;
         // Rows that are partly above or below must not cover the rest of the page.
@@ -136,7 +136,7 @@ namespace inst::ui {
                 auto& label = this->labels[tile.label];
                 if (!label) label = this->text(tile.label);
                 const s32 height = GetTextureHeight(label) + 4;
-                drawer->RenderRectangleFill(pu::ui::Color(0, 0, 0, 200), left, above + kSize - height, kSize, height);
+                drawer->RenderRectangleFill(pu::ui::Color(25, 29, 64, 225), left, above + kSize - height, kSize, height);
                 drawer->RenderTexture(label, left + 8, above + kSize - height + 2);
             }
             if (tile.marked) {
@@ -158,8 +158,8 @@ namespace inst::ui {
             const s32 height = kRows * kPitchY - (kPitchY - kSize);
             const s32 bar = std::max<s32>(24, height * kRows / this->position.RowCount());
             const s32 offset = (height - bar) * this->position.TopRow() / (this->position.RowCount() - kRows);
-            drawer->RenderRectangleFill(panel, 1266, y, 8, height);
-            drawer->RenderRectangleFill(inst::theme::Color("scrollbar", inst::theme::Palette("#FFFFFFAA")), 1266, y + offset, 8, bar);
+            drawer->RenderRoundedRectangleFill(panel, 1260, y, 7, height, 3);
+            drawer->RenderRoundedRectangleFill(inst::theme::Color("scrollbar", inst::theme::Palette("#FFFFFFAA")), 1260, y + offset, 7, bar, 3);
         }
     }
 }

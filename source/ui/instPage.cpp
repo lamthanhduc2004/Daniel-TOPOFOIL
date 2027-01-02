@@ -169,17 +169,11 @@ namespace inst::ui {
         const auto topColor = inst::theme::Color("header", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#170909FF"));
         const auto infoColor = inst::theme::Color("panel", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#17090980"));
         const auto botColor = inst::theme::Color("footer", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#17090980"));
-        this->topRect = Rectangle::New(0, 0, 1280, 74, topColor);
+        this->topRect = Rectangle::New(0, 0, 1280, 72, topColor);
         this->infoRect = Rectangle::New(0, 75, 1280, 60, infoColor);
         this->botRect = Rectangle::New(0, 660, 1280, 60, botColor);
-        if (inst::config::gayMode) {
-            this->titleImage = Image::New(-113, -8, inst::theme::Asset("romfs:/images/logo.png"));
-            this->appVersionText = TextBlock::New(367, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
-        }
-        else {
-            this->titleImage = Image::New(0, -8, inst::theme::Asset("romfs:/images/logo.png"));
-            this->appVersionText = TextBlock::New(480, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
-        }
+        this->titleImage = Image::New(0, -8, inst::theme::Asset("romfs:/images/logo.png"));
+        this->appVersionText = TextBlock::New(486, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
         // Keep external banners within the existing header geometry.
         this->titleImage->SetWidth(480);
         this->titleImage->SetHeight(93);
@@ -238,7 +232,7 @@ namespace inst::ui {
         };
         addQueueElement(Rectangle::New(24, 152, 480, 486, COLOR("#17171CF5"), 14));
         addQueueElement(Rectangle::New(524, 152, 732, 486, COLOR("#17171CF5"), 14));
-        addQueueElement(Rectangle::New(48, 176, 4, 18, COLOR("#FF4D4DFF"), 2));
+        addQueueElement(Rectangle::New(48, 176, 5, 18, COLOR("#FF7777FF")));
         this->Add(this->topRect);
         this->Add(this->infoRect);
         this->Add(this->botRect);
@@ -275,11 +269,12 @@ namespace inst::ui {
         };
         this->activeQueueLabel = queueLabel(64, 173, "NOW INSTALLING", 18, COLOR("#FF7777FF"));
         this->activeQueueTitle = queueLabel(48, 216, "", 24, COLOR("#FFFFFFFF"));
-        this->queueProgressLabel = queueLabel(264, 326, "0%", 52, COLOR("#FFFFFFFF"));
+        this->queueProgressLabel = queueLabel(264, 326, "0%", 52, COLOR("#FF4D4DFF"));
         queueLabel(264, 391, "CONTENT PROGRESS", 14, COLOR("#A8A8B8FF"));
         this->queueHeader = queueLabel(548, 171, "UP NEXT", 26, COLOR("#FFFFFFFF"));
         this->queuePageText = queueLabel(0, 177, "", 18, COLOR("#A8A8B8FF"));
         this->queueSummary = queueLabel(548, 609, "", 16, COLOR("#A8A8B8FF"));
+        this->queueSpeedText = queueLabel(48, 606, "", 17, COLOR("#8FB0FFFF"));
         this->queueEmptyText = queueLabel(572, 343, "", 22, COLOR("#A8A8B8FF"));
         for (size_t i = 0; i < kQueueVisibleRows; ++i) {
             const int y = 220 + static_cast<int>(i) * 62;
@@ -328,7 +323,8 @@ namespace inst::ui {
         std::string detail = text;
         if (page->HasQueuePresentation()) {
             const auto split = detail.find(" • ");
-            if (split != std::string::npos) detail.replace(split, std::string(" • ").size(), "\n");
+            page->queueSpeedText->SetText(split == std::string::npos ? "" : detail.substr(split + std::string(" • ").size()));
+            if (split != std::string::npos) detail.resize(split);
             page->progressDetailText->SetText(detail); page->progressDetailText->SetX(48);
         } else {
             page->progressDetailText->SetText(detail);
@@ -339,6 +335,7 @@ namespace inst::ui {
 
     void instPage::clearProgressDetailText() {
         if (!mainApp->IsUiThread()) { mainApp->PostInstallUiUpdate("detail", [] { clearProgressDetailText(); }); return; }
+        mainApp->instpage->queueSpeedText->SetText("");
         mainApp->instpage->progressDetailText->SetVisible(false); mainApp->CallForRender();
     }
 
@@ -433,7 +430,7 @@ namespace inst::ui {
         for (auto& element : page->queueElements) element->SetVisible(!entries.empty());
         page->installInfoText->SetX(48); page->installInfoText->SetY(491); page->installInfoText->SetFontSize(16);
         page->installBar->SetX(48); page->installBar->SetY(554); page->installBar->SetWidth(432); page->installBar->SetHeight(18);
-        page->progressDetailText->SetX(48); page->progressDetailText->SetY(587); page->progressDetailText->SetFontSize(16);
+        page->progressDetailText->SetX(48); page->progressDetailText->SetY(580); page->progressDetailText->SetFontSize(17);
         page->awooImage->SetVisible(false); setInstallIcon(inst::theme::Asset("romfs:/images/icons/title-placeholder.png")); page->refreshQueue();
     }
 
@@ -525,6 +522,7 @@ namespace inst::ui {
         auto page = mainApp->instpage;
         if (page->queueBrowserOpen) showQueue();
         page->queueBrowser = {}; page->queueChanged = {}; page->installActive = false; page->screenBlank->SetVisible(false); StopInstallDimSession();
+        page->activeQueueLabel->SetText("FINISHED"); page->activeQueueTitle->SetText("");
         page->hintText->SetText(" Back"); page->hintText->SetX(1280 - 10 - page->hintText->GetTextWidth());
         page->bottomHintSegments = BuildBottomHintSegments(" Back", page->hintText->GetX(), 20);
     }
@@ -541,7 +539,7 @@ namespace inst::ui {
                 (queue.failures().empty() ? "" : "   •   " + std::to_string(queue.failures().size()) + " failed"));
             queuePageText->SetText(count ? std::to_string(first + 1) + "–" + std::to_string(std::min(count, first + kQueueVisibleRows)) + " of " + std::to_string(count) : "Queue clear");
             queuePageText->SetX(1232 - queuePageText->GetTextWidth()); queueEmptyText->SetVisible(count == 0);
-            queueEmptyText->SetText(queueBrowser ? "No titles waiting\nAdd more from the shop." : "No titles waiting\nThe current install continues.");
+            queueEmptyText->SetText(queueBrowser ? "No titles waiting\nPress \uE0EF to add more." : "No titles waiting\nThe current install continues.");
             for (size_t row = 0; row < kQueueVisibleRows; ++row) {
                 const bool visible = first + row < count;
                 queueRows[row]->SetVisible(visible); queueRowNumbers[row]->SetVisible(visible); queueRowTitles[row]->SetVisible(visible);
@@ -666,7 +664,8 @@ namespace inst::ui {
             if (installActive) {
                 if (isInstallCancelRequested()) return;
                 // The installation goes on, and may even end, while this is open.
-                if (mainApp->CreateShowDialog("Stop now?", "What is being downloaded will have to start again.", {"Continue", "Stop"}, false) != 1 ||
+                if (mainApp->CreateShowDialog("Stop now?", "What is being downloaded will have to start again.", {"Continue", "Stop"}, false, "",
+                        [this] { return !installActive; }) != 1 ||
                     !installActive) return;
                 requestInstallCancel();
                 if (inst::mtp::IsStreamInstallActive()) { inst::mtp::CancelStreamInstall(); finishInstall(); }

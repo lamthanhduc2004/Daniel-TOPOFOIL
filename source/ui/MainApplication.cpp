@@ -1,4 +1,6 @@
 #include "ui/MainApplication.hpp"
+#include "data/buffered_placeholder_writer.hpp"
+#include "ui/dialog.hpp"
 #include "util/lang.hpp"
 #include "util/config.hpp"
 #include "util/util.hpp"
@@ -94,9 +96,13 @@ namespace inst::ui {
     }
 
     int MainApplication::CreateShowDialog(const std::string& title, const std::string& content,
-        std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon) {
+        std::vector<std::string> options, bool useLastOptionAsCancel, const std::string& icon, std::function<bool()> expired) {
         return RunOnUiThread([=, this] {
-            const int answer = pu::ui::Application::CreateShowDialog(title, content, options, useLastOptionAsCancel, icon);
+            const int answer = AskDialog(*this, title, content, options, useLastOptionAsCancel, icon, expired);
+            // As Plutonium does: forget the button that closed it.
+            padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+            padInitializeDefault(&this->input_pad);
+            padUpdate(&this->input_pad);
             RestartFrame();
             return answer;
         });
@@ -241,7 +247,7 @@ namespace inst::ui {
 
     void MainApplication::ShowThemeLoading() {
         this->themeLoadingLayout = pu::ui::Layout::New();
-        this->themeLoadingLayout->SetBackgroundColor(pu::ui::Color::FromHex("#10151FFF"));
+        this->themeLoadingLayout->SetBackgroundColor(pu::ui::Color::FromHex("#1E2248FF"));
         auto label = pu::ui::elm::TextBlock::New(0, 388, "options.theme_loading"_lang, 28);
         label->SetColor(pu::ui::Color::FromHex("#FFFFFFFF"));
         label->SetX((1280 - label->GetTextWidth()) / 2);
@@ -311,6 +317,8 @@ namespace inst::ui {
     void MainApplication::OnLoad() {
         mainApp = this;
         this->RefreshInputDevice(true);
+        // The saved queue can start before any page has run.
+        if (appletGetAppletType() == AppletType_LibraryApplet) tin::data::NUM_BUFFER_SEGMENTS = 2;
 
         Language::Load();
         inst::theme::Load(inst::config::appDir, inst::config::themeFile);

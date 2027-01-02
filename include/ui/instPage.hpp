@@ -98,6 +98,7 @@ namespace inst::ui {
             TextBlock::Ref queueSummary;
             TextBlock::Ref queuePageText;
             TextBlock::Ref queueEmptyText;
+            TextBlock::Ref queueSpeedText;
             std::vector<Rectangle::Ref> queueRows;
             std::vector<TextBlock::Ref> queueRowNumbers;
             std::vector<TextBlock::Ref> queueRowTitles;

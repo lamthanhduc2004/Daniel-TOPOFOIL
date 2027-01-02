@@ -141,6 +141,25 @@ namespace inst::theme {
             return ok;
         }
 
+        // The built-in look. The pages still name the colors of the original red one,
+        // which the README documents as roles for themes.
+        const std::unordered_map<std::string, std::string> kBuiltIn = {
+            {"#170909", "#2F3670"}, {"#17171C", "#2E356E"}, {"#222228", "#3E478C"}, {"#1A1A1A", "#2A2F60"},
+            {"#222222", "#1A1E42"}, {"#A8A8B8", "#B4BAE4"}, {"#FF4D4D", "#45DEC4"}, {"#FF7777", "#FFC95C"},
+            {"#FF9999", "#FFA3BE"}, {"#8FB0FF", "#7CEBD6"},
+        };
+        constexpr const char* kHighlight = "#7A68F099";
+        constexpr const char* kScrollbar = "#9AA2E8CC";
+        constexpr const char* kFocus = "#4BE8CEFF";
+        constexpr const char* kBar = "#191D40";
+
+        // What a translucent color looks like on a panel.
+        pu::ui::Color Solid(pu::ui::Color color) {
+            const auto under = pu::ui::Color::FromHex("#2E356EFF");
+            const auto mix = [&](int top, int below) { return static_cast<u8>((top * color.A + below * (255 - color.A)) / 255); };
+            return pu::ui::Color(mix(color.R, under.R), mix(color.G, under.G), mix(color.B, under.B), 255);
+        }
+
         pu::ui::Color Tint(const std::string& role, pu::ui::Color fallback) {
             const auto found = g_colors.find(role);
             if (found == g_colors.end()) return fallback;
@@ -247,13 +266,21 @@ namespace inst::theme {
     pu::ui::Color Color(const std::string& role, pu::ui::Color fallback) {
         const auto found = g_colors.find(role);
         if (found != g_colors.end()) return found->second;
-        if (role == "highlight" || role == "scrollbar") return Tint("accent", fallback);
+        if (role == "highlight" || role == "scrollbar")
+            return HasColor("accent") ? Tint("accent", fallback) : pu::ui::Color::FromHex(role == "highlight" ? kHighlight : kScrollbar);
+        // Black stays black: that is OLED mode.
+        if ((role == "header" || role == "footer") && (fallback.R | fallback.G | fallback.B) != 0) return pu::ui::Color::FromHex(std::string(kBar) + "F0");
         return fallback;
     }
 
+    pu::ui::Color Focus() {
+        return Color("focus", HasColor("accent") ? Color("accent", {}) : pu::ui::Color::FromHex(kFocus));
+    }
+
     pu::ui::Color Palette(const std::string& fallbackHex) {
-        const auto fallback = pu::ui::Color::FromHex(fallbackHex);
         const auto rgb = fallbackHex.substr(0, 7);
+        const auto builtIn = kBuiltIn.find(rgb);
+        const auto fallback = pu::ui::Color::FromHex(builtIn == kBuiltIn.end() ? fallbackHex : builtIn->second + fallbackHex.substr(7));
         if (rgb == "#FFFFFF" && fallback.A == 255) return Color("text", fallback);
         if (rgb == "#A8A8B8") return Tint("muted_text", fallback);
         if (rgb == "#FF4D4D" || rgb == "#FF7777" || rgb == "#FF9999") return Tint("accent", fallback);
@@ -278,7 +305,7 @@ namespace inst::theme {
     }
 
     void ApplyBackground(pu::ui::Layout& layout, bool oledMode, const std::string& appDir) {
-        layout.SetBackgroundColor(Color("background", pu::ui::Color::FromHex(oledMode ? "#000000FF" : "#670000FF")));
+        layout.SetBackgroundColor(Color("background", pu::ui::Color::FromHex(oledMode ? "#000000FF" : "#1E2248FF")));
         const auto background = g_images.find("background.jpg");
         if (background != g_images.end() && !g_noBackgroundImage) {
             if (!g_backgroundPixels.empty()) layout.SetBackgroundRgbImage(g_backgroundPixels.data(), kScreenWidth, kScreenHeight, 4);
@@ -403,23 +430,44 @@ namespace inst::theme {
                 }
             }
         }
-        pu::ui::elm::Menu::OnRender(drawer, x, y);
+        // Plutonium draws square blocks. Keep its colors, but draw them here.
+        const auto takeColor = [](pu::ui::Color current, pu::ui::Color& kept) {
+            if (current.A != 0) kept = current;
+            return pu::ui::Color(0, 0, 0, 0);
+        };
+        SetOnFocusColor(takeColor(GetOnFocusColor(), focusFill));
+        SetScrollbarColor(takeColor(GetScrollbarColor(), barFill));
         const auto count = static_cast<s32>(GetItems().size());
         const auto top = GetVisibleTopIndex();
-        const auto focus = Color("focus", HasColor("accent") ? Color("accent", {}) : pu::ui::Color::FromHex("#2FD0BDFF"));
+        const auto index = GetSelectedIndex();
+        const auto focus = Focus();
+        const bool scrollable = count > GetNumberOfItemsToShow();
+        const auto width = GetWidth() - (scrollable ? 22 : 0);
+        if (index >= top && index < count && index < top + GetNumberOfItemsToShow()) {
+            constexpr s32 line = 3, radius = 12;
+            const auto rowY = y + (index - top) * rowHeight;
+            if (active) {
+                drawer->RenderRoundedRectangleFill(focus, x + 2, rowY + 1, width - 4, rowHeight - 2, radius);
+                // Opaque, or the frame would shine through.
+                drawer->RenderRoundedRectangleFill(Solid(focusFill), x + 2 + line, rowY + 1 + line, width - 4 - 2 * line, rowHeight - 2 - 2 * line, radius - line);
+            } else {
+                drawer->RenderRoundedRectangleFill(focusFill, x + 6, rowY + 3, width - 12, rowHeight - 6, radius);
+                drawer->RenderRoundedRectangleFill(focus, x + 6, rowY + rowHeight / 4, 5, rowHeight / 2, 2);
+            }
+        }
+        pu::ui::elm::Menu::OnRender(drawer, x, y);
+        if (scrollable) {
+            const s32 height = GetNumberOfItemsToShow() * rowHeight - 12;
+            const s32 bar = std::max<s32>(28, height * GetNumberOfItemsToShow() / count);
+            auto track = barFill;
+            track.A /= 5;
+            drawer->RenderRoundedRectangleFill(track, x + GetWidth() - 14, y + 6, 8, height, 3);
+            drawer->RenderRoundedRectangleFill(barFill, x + GetWidth() - 14, y + 6 + static_cast<s32>(static_cast<s64>(height - bar) * top / (count - GetNumberOfItemsToShow())), 8, bar, 3);
+        }
         for (s32 i = top; marked && i < std::min(count, top + GetNumberOfItemsToShow()); i++) {
             // Exactly over the box of the icon, whose center is half a row from x + 25.
             const auto size = rowHeight * 22 / 50;
             if (marked(i)) drawer->RenderRectangleFill(focus, x + 25 + (rowHeight - size) / 2, y + (i - top) * rowHeight + (rowHeight - size) / 2, size, size);
-        }
-        if (const auto index = GetSelectedIndex(); active && index >= top && index < count && index < top + GetNumberOfItemsToShow()) {
-            constexpr s32 line = 3;
-            const auto rowY = y + (index - top) * rowHeight;
-            const auto width = GetWidth() - (count > GetNumberOfItemsToShow() ? 20 : 0); // Without the scrollbar.
-            drawer->RenderRectangleFill(focus, x, rowY, width, line);
-            drawer->RenderRectangleFill(focus, x, rowY + rowHeight - line, width, line);
-            drawer->RenderRectangleFill(focus, x, rowY, line, rowHeight);
-            drawer->RenderRectangleFill(focus, x + width - line, rowY, line, rowHeight);
         }
         // Row overlays follow the viewport used for this frame, before the
         // layout forwards this frame's input to the menu.

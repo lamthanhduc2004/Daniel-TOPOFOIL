@@ -139,6 +139,9 @@ namespace inst::ui {
             std::vector<BottomHintSegment> bottomHintSegments;
             TextBlock::Ref butText;
             Rectangle::Ref topRect;
+            Rectangle::Ref sideCard;
+            Rectangle::Ref listCard;
+            Rectangle::Ref detailCard;
             Rectangle::Ref infoRect;
             Rectangle::Ref botRect;
             bool touchTapActive = false;

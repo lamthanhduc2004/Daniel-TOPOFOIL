@@ -20,6 +20,7 @@ namespace inst::theme {
     bool HasColor(const std::string& role);
     pu::ui::Color Color(const std::string& role, pu::ui::Color fallback);
     pu::ui::Color Palette(const std::string& fallbackHex);
+    pu::ui::Color Focus(); // What the buttons act on.
     std::string Asset(const std::string& defaultPath);
     // True when the theme replaces or hides this romfs image.
     bool HasImage(const std::string& defaultPath);
@@ -49,6 +50,8 @@ namespace inst::theme {
     private:
         std::weak_ptr<pu::ui::elm::MenuItem> focusedItem;
         pu::ui::Color originalColor;
+        pu::ui::Color focusFill{0, 0, 0, 0};
+        pu::ui::Color barFill{0, 0, 0, 0};
         s32 visibleTopIndex = 0;
         std::function<void()> onRowsRendered;
         std::function<bool(s32)> marked;

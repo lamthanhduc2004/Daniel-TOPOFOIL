@@ -205,14 +205,12 @@ namespace inst::ui {
     void mainMenuThread() {
         bool menuLoaded = mainApp->IsShown();
         if (!appletFinished && appletGetAppletType() == AppletType_LibraryApplet) {
-            tin::data::NUM_BUFFER_SEGMENTS = 2;
             if (menuLoaded) {
                 inst::ui::appletFinished = true;
                 mainApp->CreateShowDialog("main.applet.title"_lang, "main.applet.desc"_lang, {"common.ok"_lang}, true);
             } 
         } else if (!appletFinished) {
             inst::ui::appletFinished = true;
-            tin::data::NUM_BUFFER_SEGMENTS = 128;
         }
         if (!updateFinished && (!inst::config::autoUpdate || inst::util::getIPAddress() == "1.0.0.127")) updateFinished = true;
         if (!updateFinished && menuLoaded) {
@@ -266,16 +264,10 @@ namespace inst::ui {
         inst::theme::ApplyBackground(*this, inst::config::oledMode, inst::config::appDir);
         const auto topColor = inst::theme::Color("header", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#170909FF"));
         const auto botColor = inst::theme::Color("footer", inst::config::oledMode ? COLOR("#000000FF") : COLOR("#17090980"));
-        this->topRect = Rectangle::New(0, 0, 1280, 74, topColor);
+        this->topRect = Rectangle::New(0, 0, 1280, 72, topColor);
         this->botRect = Rectangle::New(0, 660, 1280, 60, botColor);
-        if (inst::config::gayMode) {
-            this->titleImage = Image::New(-113, -8, inst::theme::Asset("romfs:/images/logo.png"));
-            this->appVersionText = TextBlock::New(367, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
-        }
-        else {
-            this->titleImage = Image::New(0, -8, inst::theme::Asset("romfs:/images/logo.png"));
-            this->appVersionText = TextBlock::New(480, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
-        }
+        this->titleImage = Image::New(0, -8, inst::theme::Asset("romfs:/images/logo.png"));
+        this->appVersionText = TextBlock::New(486, 29, "v" + inst::config::appVersion + (inst::config::appGitMeta.empty() ? "" : ("\n" + inst::config::appGitMeta)), 22);
         // Keep external banners within the existing header geometry.
         this->titleImage->SetWidth(480);
         this->titleImage->SetHeight(93);
