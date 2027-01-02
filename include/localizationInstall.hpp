@@ -20,5 +20,7 @@ namespace localInst {
     inst::mods::Store& Store();
     // Blocks until the work has ended and shows the result.
     bool Install(const inst::ftp::Profile& profile, const Job& job);
+    // Which language the player has to choose; empty when the notes do not say.
+    std::string LanguageHint(const std::vector<std::string>& notes);
     bool Remove(const inst::mods::Package& package);
 }

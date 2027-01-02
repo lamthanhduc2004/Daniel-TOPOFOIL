@@ -140,7 +140,7 @@ namespace usbInstStuff {
                 }
 
                 LOG_DEBUG("%s\n", "Preparing installation");
-                inst::ui::instPage::setInstInfoText("Transfer received. Install started...");
+                inst::ui::instPage::setInstInfoText(Tr("Transfer received. Install started..."));
                 inst::ui::instPage::setInstBarPerc(0);
                 inst::diag::NoteInstallStarted(currentName);
                 installTask->Prepare();
@@ -149,7 +149,7 @@ namespace usbInstStuff {
                 inst::diag::RecordSuccess(currentName);
                 ++completedCount;
                 inst::ui::instPage::finishQueuedItem();
-                inst::ui::instPage::setInstInfoText("Install succeeded: " + currentName);
+                inst::ui::instPage::setInstInfoText(Tr("Install succeeded: {0}", {currentName}));
             }
         }
         catch (std::exception& e) {
@@ -158,11 +158,11 @@ namespace usbInstStuff {
             LOG_DEBUG("%s", e.what());
             fprintf(stdout, "%s", e.what());
             const std::string failedName = currentName.empty()
-                ? (fileNames.empty() ? std::string("unknown item") : fileNames.front())
+                ? (fileNames.empty() ? std::string(Tr("unknown item")) : fileNames.front())
                 : currentName;
             const auto failure = inst::diag::ClassifyFailure(e.what());
             inst::diag::RecordFailure(failedName, failure);
-            inst::ui::instPage::setInstInfoText(failure.canceled ? "Installation canceled." : ("inst.info_page.failed"_lang + failedName));
+            inst::ui::instPage::setInstInfoText(failure.canceled ? Tr("Installation canceled.") : ("inst.info_page.failed"_lang + failedName));
             inst::ui::instPage::setInstBarPerc(0);
             if (!failure.canceled) {
                 std::string audioPath = "romfs:/audio/bark.wav";
@@ -172,7 +172,7 @@ namespace usbInstStuff {
                 inst::ui::mainApp->CreateShowDialog("inst.info_page.failed"_lang + failedName + "!", inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
                 audioThread.join();
             } else {
-                inst::ui::mainApp->CreateShowDialog("Canceled", inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
+                inst::ui::mainApp->CreateShowDialog(Tr("Canceled"), inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
             }
             nspInstalled = false;
         }

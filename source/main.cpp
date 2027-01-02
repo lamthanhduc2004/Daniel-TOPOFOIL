@@ -1,5 +1,6 @@
 #include <thread>
 #include "switch.h"
+#include "mtp_server.hpp"
 #include "util/app_update.hpp"
 #include "util/debug.h"
 #include "util/error.hpp"
@@ -42,6 +43,9 @@ int main(int argc, char* argv[])
         #endif
         main->ShowWithFadeIn();
         main->ftppage->stopBackgroundWork();
+        // Its thread must not outlive the app: the launcher keeps the process.
+        inst::mtp::StopInstallServer();
+        inst::ui::instPage::stopDimming();
         inst::update::Cancel();
         if (updateThread.joinable()) {
             updateThread.join();

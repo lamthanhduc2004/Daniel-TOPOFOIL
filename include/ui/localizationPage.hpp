@@ -20,14 +20,15 @@ namespace inst::ui {
                 std::uint64_t downgradeGame = 0;
                 std::uint32_t downgradeVersion = 0;
             };
-            localizationPage(const inst::ftp::LocalizationPackage& package, const inst::ftp::LocalizationPlan& plan, const inst::ftp::InstalledVersions& installed);
+            localizationPage(const inst::ftp::LocalizationPackage& package, const inst::ftp::LocalizationPlan& plan, const inst::ftp::InstalledVersions& installed, const std::vector<std::string>& texts);
             PU_SMART_CTOR(localizationPage)
-            // UI thread only.
-            static Answer Ask(const inst::ftp::LocalizationPackage& package, const inst::ftp::LocalizationPlan& plan, const inst::ftp::InstalledVersions& installed);
+            // UI thread only. Texts are what the text files of the package say.
+            static Answer Ask(const inst::ftp::LocalizationPackage& package, const inst::ftp::LocalizationPlan& plan, const inst::ftp::InstalledVersions& installed, const std::vector<std::string>& texts);
         private:
             struct Nsp { inst::ftp::LibraryFile file; inst::ftp::PackageCheck check; };
             const inst::ftp::LocalizationPackage& package;
             const inst::ftp::LocalizationPlan& plan;
+            const std::vector<std::string>& texts;
             const inst::mods::Package* earlier = nullptr;
             std::vector<Nsp> needed; // Not installed yet, or installed in a newer version.
             std::size_t existing = 0; // Files of other mods.
@@ -42,7 +43,7 @@ namespace inst::ui {
             pu::ui::elm::Rectangle::Ref installButton;
             std::vector<pu::ui::elm::TextBlock::Ref> values;
             pu::ui::elm::Image::Ref cover;
-            pu::ui::elm::TextBlock::Ref heading, title, summary, warning, notes, hints;
+            pu::ui::elm::TextBlock::Ref heading, title, summary, language, warning, notes, hints;
 
             bool canInstall() const;
             std::uint64_t spaceNeeded() const;
@@ -50,6 +51,7 @@ namespace inst::ui {
             void draw(int selectedRow);
             void activate(int index);
             bool confirm();
+            void showTexts();
             void onInput(u64 Down);
     };
 }

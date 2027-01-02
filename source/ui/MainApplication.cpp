@@ -143,8 +143,8 @@ namespace inst::ui {
         RestartFrame();
         if (failure) {
             try { std::rethrow_exception(failure); }
-            catch (const std::exception& e) { CreateShowDialog("Installation failed", e.what(), {"OK"}, true); }
-            catch (...) { CreateShowDialog("Installation failed", "Unexpected installation error.", {"OK"}, true); }
+            catch (const std::exception& e) { CreateShowDialog(Tr("Installation failed"), Tr(e.what()), {"OK"}, true); }
+            catch (...) { CreateShowDialog(Tr("Installation failed"), Tr("Unexpected installation error."), {"OK"}, true); }
         }
     }
 
@@ -168,16 +168,16 @@ namespace inst::ui {
     }
 
     void MainApplication::AskExit() {
-        if (this->CreateShowDialog("Exit CYBER-TOPOFOIL?", "", {"Stay", "Exit"}, false) != 1) return;
+        if (this->CreateShowDialog(Tr("Exit CYBER-TOPOFOIL?"), "", {Tr("Stay"), Tr("Exit")}, false) != 1) return;
         this->FadeOut();
         this->Close();
     }
 
     bool MainApplication::AskFileMenu(const std::string& helpTitle, const std::string& helpText) {
-        std::vector<std::string> options = {"Select all / none"};
+        std::vector<std::string> options = {Tr("Select all / none")};
         if (!helpText.empty()) options.push_back(helpTitle);
         options.push_back("common.close"_lang);
-        const int answer = this->CreateShowDialog("More", "", options, true);
+        const int answer = this->CreateShowDialog(Tr("More"), "", options, true);
         if (answer == 1 && !helpText.empty()) this->CreateShowDialog(helpTitle, helpText, {"common.ok"_lang}, true);
         return answer == 0;
     }
@@ -422,7 +422,7 @@ namespace inst::ui {
                         last_time = now;
                     }
 
-                    std::string eta_text = "Calculating...";
+                    std::string eta_text = Tr("Calculating...");
                     if (ema_rate > 0.0 && received < total) {
                         const auto remaining = total - received;
                         const auto seconds = static_cast<std::uint64_t>(remaining / ema_rate);
@@ -434,7 +434,7 @@ namespace inst::ui {
                         } else {
                             eta_text = std::to_string(m) + ":" + (s < 10 ? "0" : "") + std::to_string(s);
                         }
-                        eta_text = eta_text + " remaining";
+                        eta_text = Tr("{0} remaining", {eta_text});
                     }
 
                     std::string speed_text;
@@ -465,7 +465,7 @@ namespace inst::ui {
                         this->instpage->progressText->SetVisible(true);
 
                         this->instpage->progressDetailText->SetText(
-                            "Copied " + FormatBinarySize(received) + " / " + FormatBinarySize(total)
+                            Tr("Copied {0} / {1}", {FormatBinarySize(received), FormatBinarySize(total)})
                         );
                         this->instpage->progressDetailText->SetX((1280 - this->instpage->progressDetailText->GetTextWidth()) / 2);
                         this->instpage->progressDetailText->SetVisible(true);
@@ -510,10 +510,10 @@ namespace inst::ui {
                 this->instpage->installInfoText->SetX(40);
                 this->instpage->installInfoText->SetY(240);
                 this->instpage->hintText->SetVisible(true);
-                this->instpage->progressText->SetText("100% • done");
+                this->instpage->progressText->SetText("100%");
                 this->instpage->progressText->SetX((1280 - this->instpage->progressText->GetTextWidth()) / 2);
                 this->instpage->progressText->SetVisible(true);
-                this->instpage->progressDetailText->SetText("Copied complete");
+                this->instpage->progressDetailText->SetText(Tr("Done"));
                 this->instpage->progressDetailText->SetX((1280 - this->instpage->progressDetailText->GetTextWidth()) / 2);
                 this->instpage->progressDetailText->SetVisible(true);
 
@@ -777,19 +777,19 @@ namespace inst::ui {
                                    TextBlock::Ref sdFree,
                                    Rectangle::Ref sdBarBack,
                                    Rectangle::Ref sdBarFill) {
-                if (sysLabel) sysLabel->SetText("System Memory");
-                if (sdLabel) sdLabel->SetText("microSD Card");
+                if (sysLabel) sysLabel->SetText(Tr("System Memory"));
+                if (sdLabel) sdLabel->SetText(Tr("microSD Card"));
 
                 auto setCard = [&](TextBlock::Ref freeText, Rectangle::Ref barFill, s64 freeBytes, s64 totalBytes) {
                     if (freeText) {
                         char buf[64] = {0};
                         if (totalBytes > 0) {
                             double freeGb = static_cast<double>(freeBytes) / (1024.0 * 1024.0 * 1024.0);
-                            std::snprintf(buf, sizeof(buf), "Free Space %.1f GB", freeGb);
+                            std::snprintf(buf, sizeof(buf), "%.1f GB", freeGb);
                         } else {
-                            std::snprintf(buf, sizeof(buf), "Free Space --");
+                            std::snprintf(buf, sizeof(buf), "--");
                         }
-                        freeText->SetText(buf);
+                        freeText->SetText(Tr("Free Space {0}", {buf}));
                     }
                     if (barFill) {
                         int width = 0;

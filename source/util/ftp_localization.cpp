@@ -59,7 +59,7 @@ namespace inst::ftp {
         bool IsContentFile(const std::string& name)
         {
             const std::string lower = Lower(name);
-            return lower == "exefs.nsp" || lower == "romfs_metadata.bin" || lower == "toolbox.json" || lower == "config.ini";
+            return lower == "exefs.nsp" || lower == "toolbox.json" || lower == "config.ini";
         }
 
         bool IsNote(const std::string& name)
@@ -202,6 +202,77 @@ namespace inst::ftp {
         return packages;
     }
 
+    LanguageChoice FindLanguage(const std::vector<std::string>& notes)
+    {
+        struct Name { const char* text; const char* language; };
+        static constexpr Name kNames[] = {
+            {"tieng viet", "Vietnamese"}, {"vietnamese", "Vietnamese"}, {"tieng nhat", "Japanese"}, {"japan", "Japanese"}, {"tieng anh", "English"},
+            {"english", "English"}, {"endlish", "English"}, {"tieng phap", "French"}, {"french", "French"}, {"tieng nga", "Russian"}, {"russian", "Russian"},
+            {"tieng trung", "Chinese"}, {"trung quoc", "Chinese"}, {"chinese", "Chinese"}, {"simplified chinese", "Simplified Chinese"},
+            {"traditional chinese", "Traditional Chinese"}, {"tieng han", "Korean"}, {"korean", "Korean"}, {"tieng duc", "German"}, {"german", "German"},
+            {"tieng y", "Italian"}, {"italian", "Italian"}, {"tay ban nha", "Spanish"}, {"spanish", "Spanish"}, {"bo dao nha", "Portuguese"},
+            {"portuguese", "Portuguese"}, {"ba lan", "Polish"}, {"polish", "Polish"}, {"magya", "Hungarian (Magyar)"}, {"hungarian", "Hungarian (Magyar)"},
+            {"ngon ngu dau tien", "the first one in the list"}};
+        LanguageChoice choice;
+        for (const auto& note : notes) {
+            const std::string text = Lower(WithoutVietnameseMarks(note));
+            const auto has = [&](const char* word) { return text.find(word) != std::string::npos; };
+            if (!has("ngon ngu") && !has("language") && !has("chon ") && !has("chuyen ") && !has("chinh ") && !has("doi ")) continue;
+            // The last one counts: "if there is no Vietnamese, change it to Chinese".
+            std::size_t end = 0, length = 0;
+            std::string language;
+            for (const auto& name : kNames) {
+                const std::string word = name.text;
+                const auto at = text.rfind(word);
+                if (at == std::string::npos || (at + word.size() < text.size() && word == "tieng y" && text[at + word.size()] != ' ')) continue;
+                if (at + word.size() < end || (at + word.size() == end && word.size() < length)) continue;
+                end = at + word.size();
+                length = word.size();
+                language = name.language;
+            }
+            if (has("ngon ngu dau tien")) language = "the first one in the list";
+            if (language.empty()) continue;
+            if (!choice.language.empty() && choice.language != language) return {}; // Better nothing than the wrong one.
+            choice.language = language;
+            choice.console = has("ngon ngu may") || has("cua may") || has("may switch");
+        }
+        return choice;
+    }
+
+    std::string DecodeText(const std::vector<std::uint8_t>& data)
+    {
+        std::string text;
+        const bool little = data.size() > 1 && data[0] == 0xFF && data[1] == 0xFE;
+        const bool big = data.size() > 1 && data[0] == 0xFE && data[1] == 0xFF;
+        if (little || big) {
+            for (std::size_t i = 2; i + 1 < data.size(); i += 2) {
+                const unsigned code = little ? data[i] | data[i + 1] << 8 : data[i] << 8 | data[i + 1];
+                if (code >= 0xD800 && code < 0xE000) continue; // Pictures; no font has them.
+                if (code < 0x80) text += static_cast<char>(code);
+                else if (code < 0x800) { text += static_cast<char>(0xC0 | code >> 6); text += static_cast<char>(0x80 | (code & 0x3F)); }
+                else { text += static_cast<char>(0xE0 | code >> 12); text += static_cast<char>(0x80 | (code >> 6 & 0x3F)); text += static_cast<char>(0x80 | (code & 0x3F)); }
+            }
+        } else {
+            text.assign(data.begin(), data.end());
+            if (text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);
+            // Only the beginning of a long file is read, which may cut a letter.
+            std::size_t tail = text.size();
+            while (tail > 0 && text.size() - tail < 3 && (static_cast<unsigned char>(text[tail - 1]) & 0xC0) == 0x80) tail--;
+            if (tail > 0) {
+                const auto lead = static_cast<unsigned char>(text[tail - 1]);
+                const std::size_t length = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+                if (tail - 1 + length > text.size()) text.resize(tail - 1);
+            }
+        }
+        std::string clean;
+        for (const char c : text) {
+            if (c == '\t') clean += "    ";
+            else if (c == '\n' || static_cast<unsigned char>(c) >= 0x20) clean += c;
+        }
+        while (!clean.empty() && (clean.back() == '\n' || clean.back() == ' ')) clean.pop_back();
+        return clean;
+    }
+
     LocalizationPlan PlanLocalization(const std::string& folder, const std::vector<LibraryFile>& files)
     {
         LocalizationPlan plan;
@@ -224,7 +295,8 @@ namespace inst::ftp {
             if (file.path.compare(0, root.size(), root) != 0) continue;
             const std::string relative = file.path.substr(root.size());
             const auto parts = Split(relative);
-            if (parts.empty()) continue;
+            // Atmosphere makes its own.
+            if (parts.empty() || Lower(parts.back()) == "romfs_metadata.bin") continue;
             if (!IsSafe(parts)) {
                 plan.unknown.push_back(relative);
                 continue;
@@ -236,7 +308,10 @@ namespace inst::ftp {
             else if (IsInstallableName(parts.back())) plan.packages.push_back(file);
             else if (IsNote(parts.back())) {
                 const auto dot = parts.back().rfind('.');
-                if (Lower(parts.back().substr(dot)) == ".txt") plan.notes.push_back(parts.back().substr(0, dot));
+                if (Lower(parts.back().substr(dot)) == ".txt") {
+                    plan.notes.push_back(parts.back().substr(0, dot));
+                    if (file.hasSize && file.size > 3) plan.texts.push_back(file);
+                }
             // An empty file only exists for its name.
             } else if (file.hasSize && file.size == 0) plan.notes.push_back(parts.back());
             else plan.unknown.push_back(relative);

@@ -288,7 +288,7 @@ namespace {
         error.clear();
         Result rc = accountInitialize(AccountServiceType_Application);
         if (R_FAILED(rc)) {
-            error = "Failed to initialize account service (" + FormatResultHex(rc) + ").";
+            error = Tr("Failed to initialize account service ({0}).", {FormatResultHex(rc)});
             return false;
         }
 
@@ -333,7 +333,7 @@ namespace {
         FsSaveDataInfoReader reader = {};
         Result rc = fsOpenSaveDataInfoReader(&reader, FsSaveDataSpaceId_User);
         if (R_FAILED(rc)) {
-            warning = "Failed to enumerate local saves (" + FormatResultHex(rc) + ").";
+            warning = Tr("Failed to enumerate local saves ({0}).", {FormatResultHex(rc)});
             return false;
         }
 
@@ -343,7 +343,7 @@ namespace {
             s64 outCount = 0;
             rc = fsSaveDataInfoReaderRead(&reader, infoBuf, 64, &outCount);
             if (R_FAILED(rc)) {
-                warning = "Failed while reading local saves (" + FormatResultHex(rc) + ").";
+                warning = Tr("Failed while reading local saves ({0}).", {FormatResultHex(rc)});
                 break;
             }
             if (outCount <= 0)
@@ -627,7 +627,7 @@ namespace {
                         Result commitRc = fsdevCommitDevice(mountName);
                         if (R_FAILED(commitRc)) {
                             unzClose(unz);
-                            error = "Failed to commit imported save data (" + FormatResultHex(commitRc) + ").";
+                            error = Tr("Failed to commit imported save data ({0}).", {FormatResultHex(commitRc)});
                             return false;
                         }
                         bytesSinceCommit = 0;
@@ -763,7 +763,7 @@ namespace {
         curl_easy_cleanup(curl);
 
         if (rc != CURLE_OK) {
-            error = "Failed to query remote saves: " + std::string(curl_easy_strerror(rc));
+            error = Tr("Failed to query remote saves: {0}", {curl_easy_strerror(rc)});
             return false;
         }
         if (outCode < 200 || outCode >= 300) {
@@ -831,7 +831,7 @@ namespace {
         curl_easy_cleanup(curl);
 
         if (rc != CURLE_OK) {
-            error = "Failed to delete remote save: " + std::string(curl_easy_strerror(rc));
+            error = Tr("Failed to delete remote save: {0}", {curl_easy_strerror(rc)});
             return false;
         }
         return true;
@@ -932,7 +932,7 @@ namespace {
         std::fclose(file);
 
         if (rc != CURLE_OK) {
-            error = "Failed to download save archive: " + std::string(curl_easy_strerror(rc));
+            error = Tr("Failed to download save archive: {0}", {curl_easy_strerror(rc)});
             return false;
         }
         if (responseCode < 200 || responseCode >= 300) {
@@ -1155,7 +1155,7 @@ namespace {
         curl_easy_cleanup(curl);
 
         if (rc != CURLE_OK) {
-            error = "Upload failed: " + std::string(curl_easy_strerror(rc));
+            error = Tr("Upload failed: {0}", {curl_easy_strerror(rc)});
             return false;
         }
         if (responseCode < 200 || responseCode >= 300) {
@@ -1218,7 +1218,7 @@ namespace {
         if (!deviceSave && readOnly && R_FAILED(rc))
             rc = fsdevMountSaveData(kSaveMountName, titleId, uid);
         if (R_FAILED(rc)) {
-            error = "Failed to mount save data (" + FormatResultHex(rc) + ").";
+            error = Tr("Failed to mount save data ({0}).", {FormatResultHex(rc)});
             return false;
         }
         return true;
@@ -1569,7 +1569,7 @@ namespace inst::save_sync {
         Result clearCommitRc = fsdevCommitDevice(kSaveMountName);
         if (R_FAILED(clearCommitRc)) {
             fsdevUnmountDevice(kSaveMountName);
-            error = "Failed to commit cleared save data (" + FormatResultHex(clearCommitRc) + ").";
+            error = Tr("Failed to commit cleared save data ({0}).", {FormatResultHex(clearCommitRc)});
             return false;
         }
         fsdevUnmountDevice(kSaveMountName);
@@ -1594,7 +1594,7 @@ namespace inst::save_sync {
         Result rc = fsdevCommitDevice(kSaveMountName);
         fsdevUnmountDevice(kSaveMountName);
         if (R_FAILED(rc)) {
-            error = "Failed to commit imported save data (" + FormatResultHex(rc) + ").";
+            error = Tr("Failed to commit imported save data ({0}).", {FormatResultHex(rc)});
             return false;
         }
 

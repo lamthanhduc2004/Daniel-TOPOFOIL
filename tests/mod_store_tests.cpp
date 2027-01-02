@@ -179,6 +179,26 @@ static void TestChanges()
     CHECK(store.ExistingFiles({{game + "cheats/zzz", 1}}).empty());
 }
 
+// Atmosphere adds a file of its own when the game starts.
+static void TestGenerated()
+{
+    const std::string other = "atmosphere/contents/0100CCCCDDDD0000/";
+    Reset();
+    Store store(card, card + "/store");
+    store.Load();
+    const auto before = Card();
+    store.Install(Incoming(store, "one", true, {{other + "romfs/a", "one"}}), {});
+    Put(card + "/" + other + "romfs_metadata.bin", "made");
+    CHECK(store.ExistingFiles({{other + "romfs/a", 3}}).size() == 1);
+    CHECK(store.Remove(store.Packages()[0].number, {}) == 0);
+    CHECK(Card() == before);
+    // It stays while another mod is there.
+    Put(card + "/" + game + "romfs_metadata.bin", "made");
+    store.Install(Incoming(store, "two", false, {{game + "romfs/zzz", "two"}}), {});
+    store.Remove(store.Packages()[0].number, {});
+    CHECK(Card().count(game + "romfs_metadata.bin") == 1);
+}
+
 int main(int, char** arguments)
 {
     card = fs::path(std::string(arguments[1]) + ".card").generic_string();
@@ -190,6 +210,7 @@ int main(int, char** arguments)
     }
     TestInterruptedLayers();
     TestChanges();
+    TestGenerated();
     fs::remove_all(card);
     if (failures == 0) std::cout << "mod store tests passed\n";
     return failures == 0 ? 0 : 1;

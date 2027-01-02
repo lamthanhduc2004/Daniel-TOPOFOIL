@@ -85,7 +85,9 @@ namespace inst::mods {
 
         // Folders and files that change the game. Cheats and flags are not among them.
         constexpr const char* kGameFolders[] = {"romfs", "exefs", "manual_html"};
-        constexpr const char* kGameFiles[] = {"exefs.nsp", "romfs_metadata.bin"};
+        constexpr const char* kGameFiles[] = {"exefs.nsp"};
+        // Atmosphere writes it each time a game with a romfs folder starts.
+        constexpr const char* kGenerated = "romfs_metadata.bin";
 
         bool ChangesGame(const std::string& target)
         {
@@ -394,7 +396,12 @@ namespace inst::mods {
             for (auto slash = target.rfind('/'); slash != std::string::npos && slash >= shortest && slash > 0; slash = target.rfind('/', slash - 1))
                 if (!folders.insert(target.substr(0, slash)).second) break;
         }
-        for (const auto& path : folders) ::rmdir(this->livePath(path).c_str()); // Fails unless it is empty.
+        for (const auto& path : folders) {
+            std::error_code unknown;
+            if (Key(TitleFolder(path + "/")) == Key(path + "/") && !fs::exists(this->livePath(path + "/romfs"), unknown) && !unknown)
+                Delete(this->livePath(path + "/" + kGenerated));
+            ::rmdir(this->livePath(path).c_str()); // Fails unless it is empty.
+        }
         this->lastParent.clear();
     }
 }

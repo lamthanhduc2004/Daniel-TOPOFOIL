@@ -49,7 +49,7 @@ namespace localInst {
                 const auto until = Clock::now() + std::chrono::seconds(30);
                 std::atomic<bool> unanswered{false};
                 const int answer = inst::ui::mainApp->CreateShowDialog("inst.net.retry.title"_lang,
-                    "inst.net.retry.desc"_lang + "\nWithout an answer, it tries again after 30 seconds.",
+                    "inst.net.retry.desc"_lang + "\n" + Tr("Without an answer, it tries again after 30 seconds."),
                     {"inst.net.retry.yes"_lang, "inst.net.retry.no"_lang}, true, "", [&] {
                         if (Clock::now() < until) return false;
                         unanswered = true;
@@ -99,8 +99,8 @@ namespace localInst {
                     inst::ui::instPage::setInstBarPerc(100.0 * (bytes + done * kFileCost) / std::max<std::uint64_t>(1, total + count * kFileCost));
                     char text[32];
                     std::snprintf(text, sizeof(text), "%.1f MB/s", speed);
-                    inst::ui::instPage::setProgressDetailText(this->waiting > 0 ? "Connection lost, reconnecting..." :
-                        std::to_string(done) + " of " + std::to_string(count) + " files  •  " + inst::ftp::FormatSize(bytes) + " of " + inst::ftp::FormatSize(total) + "  •  " + text);
+                    inst::ui::instPage::setProgressDetailText(this->waiting > 0 ? Tr("Connection lost, reconnecting...") :
+                        Tr("{0} of {1} files  •  {2} of {3}", {std::to_string(done), std::to_string(count), inst::ftp::FormatSize(bytes), inst::ftp::FormatSize(total)}) + "  •  " + text);
                 }
                 for (auto& thread : threads) thread.join();
                 if (inst::ui::instPage::isInstallCancelRequested()) throw Canceled();
@@ -202,7 +202,7 @@ namespace localInst {
                 if (done != total && Clock::now() - *last < std::chrono::milliseconds(200)) return;
                 *last = Clock::now();
                 inst::ui::instPage::setInstBarPerc(total == 0 ? 100.0 : 100.0 * done / total);
-                inst::ui::instPage::setProgressDetailText(text + " " + std::to_string(done) + " of " + std::to_string(total));
+                inst::ui::instPage::setProgressDetailText(text + " " + Tr("{0} of {1}", {std::to_string(done), std::to_string(total)}));
             };
         }
 
@@ -219,15 +219,15 @@ namespace localInst {
                 std::string title, text, sound = "bark.wav";
                 try {
                     text = work();
-                    title = inst::util::shortenString(inst::ftp::WithoutVietnameseMarks(name), 42, false);
+                    title = inst::util::shortenString(inst::ftp::Displayable(name), 42, false);
                     sound = "success.wav";
                     ok = true;
                 } catch (const Canceled&) {
-                    title = "Canceled";
-                    text = "Nothing in the game's folders has been changed.";
+                    title = Tr("Canceled");
+                    text = Tr("Nothing in the game's folders has been changed.");
                 } catch (const std::exception& e) {
                     title = failed;
-                    text = e.what();
+                    text = Tr(e.what());
                 }
                 appletSetMediaPlaybackState(false);
                 inst::ui::instPage::clearProgressDetailText();
@@ -255,9 +255,9 @@ namespace localInst {
     bool Install(const inst::ftp::Profile& profile, const Job& job)
     {
         auto& store = Store();
-        return Run(job.package.name, job.plan.games, "Could not be installed", [&]() -> std::string {
-            inst::ui::instPage::setTopInstInfoText("Installing " + inst::util::shortenString(inst::ftp::WithoutVietnameseMarks(job.package.name), 42, false) + " from FTP");
-            inst::ui::instPage::setInstInfoText("Downloading...");
+        return Run(job.package.name, job.plan.games, Tr("Could not be installed"), [&]() -> std::string {
+            inst::ui::instPage::setTopInstInfoText(Tr("Installing {0} from FTP", {inst::util::shortenString(inst::ftp::Displayable(job.package.name), 42, false)}));
+            inst::ui::instPage::setInstInfoText(Tr("Downloading..."));
             store.ClearIncoming();
             {
                 // Once the files are moved, the store cleans up by itself.
@@ -267,10 +267,10 @@ namespace localInst {
                 complete = true;
             }
             if (job.downgradeGame != 0) {
-                inst::ui::instPage::setInstInfoText("Removing the newer update...");
+                inst::ui::instPage::setInstInfoText(Tr("Removing the newer update..."));
                 inst::title::RemoveNewerUpdates(job.downgradeGame, job.downgradeVersion);
             }
-            inst::ui::instPage::setInstInfoText("Copying to the game's folder. Do not turn off the console.");
+            inst::ui::instPage::setInstInfoText(Tr("Copying to the game's folder. Do not turn off the console."));
             inst::mods::Package package;
             package.name = job.package.name;
             package.source = job.package.path;
@@ -279,13 +279,22 @@ namespace localInst {
             package.titles.insert(package.titles.end(), job.plan.system.begin(), job.plan.system.end());
             package.replace = job.replace;
             for (const auto& file : job.plan.files) package.files.push_back({file.target, file.size});
-            store.Install(std::move(package), MoveProgress("File"));
+            store.Install(std::move(package), MoveProgress(Tr("File")));
             inst::ui::instPage::setInstBarPerc(100);
-            std::string text = std::to_string(job.plan.files.size()) + (job.plan.files.size() == 1 ? " file was" : " files were") + " installed.";
-            if (!job.plan.system.empty()) text += "\n\nRestart the console for the font to change.";
-            for (std::size_t i = 0; i < job.plan.notes.size() && i < 4; i++) text += (i == 0 ? "\n\n" : "\n") + inst::ftp::WrapColumns("- " + inst::ftp::WithoutVietnameseMarks(job.plan.notes[i]), 66, 3);
+            std::string text = job.plan.files.size() == 1 ? Tr("1 file was installed.") : Tr("{0} files were installed.", {std::to_string(job.plan.files.size())});
+            if (!job.plan.system.empty()) text += "\n\n" + Tr("Restart the console for the font to change.");
+            const std::string language = LanguageHint(job.plan.notes);
+            if (!language.empty()) text += "\n\n" + language;
+            for (std::size_t i = 0; i < job.plan.notes.size() && i < 4; i++) text += (i == 0 ? "\n\n" : "\n") + inst::ftp::WrapColumns("- " + inst::ftp::Displayable(job.plan.notes[i]), 66, 3);
             return text;
         });
+    }
+
+    std::string LanguageHint(const std::vector<std::string>& notes)
+    {
+        const auto choice = inst::ftp::FindLanguage(notes);
+        if (choice.language.empty()) return "";
+        return choice.console ? Tr("Language to choose in the console's settings: {0}", {Tr(choice.language)}) : Tr("Language to choose in the game: {0}", {Tr(choice.language)});
     }
 
     bool Remove(const inst::mods::Package& package)
@@ -297,13 +306,13 @@ namespace localInst {
             if (title < 0x0100000000010000ULL) system = true;
             else games.push_back(title);
         }
-        return Run(removed.name, games, "Could not be removed", [&]() -> std::string {
-            inst::ui::instPage::setTopInstInfoText("Removing " + inst::util::shortenString(inst::ftp::WithoutVietnameseMarks(removed.name), 42, false));
-            inst::ui::instPage::setInstInfoText("Putting the earlier files back. Do not turn off the console.");
-            const auto kept = Store().Remove(removed.number, MoveProgress("File"));
-            return std::string("It has been removed.") + (removed.saved.empty() ? "" : "\nThe files that were there before are back.") +
-                (kept == 0 ? "" : "\n" + std::to_string(kept) + " files were left, because they have been changed since.") +
-                (system ? "\n\nRestart the console for the font to change." : "");
+        return Run(removed.name, games, Tr("Could not be removed"), [&]() -> std::string {
+            inst::ui::instPage::setTopInstInfoText(Tr("Removing {0}", {inst::util::shortenString(inst::ftp::Displayable(removed.name), 42, false)}));
+            inst::ui::instPage::setInstInfoText(Tr("Putting the earlier files back. Do not turn off the console."));
+            const auto kept = Store().Remove(removed.number, MoveProgress(Tr("File")));
+            return Tr("It has been removed.") + (removed.saved.empty() ? "" : "\n" + Tr("The files that were there before are back.")) +
+                (kept == 0 ? "" : "\n" + Tr("{0} files were left, because they have been changed since.", {std::to_string(kept)})) +
+                (system ? "\n\n" + Tr("Restart the console for the font to change.") : "");
         });
     }
 }

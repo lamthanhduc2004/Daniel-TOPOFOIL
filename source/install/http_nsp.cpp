@@ -255,7 +255,7 @@ namespace tin::install::nsp
             svcSleepThread(1000000);
         }
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setProgressDetailText("Download complete • Verifying and installing...");
+        inst::ui::instPage::setProgressDetailText(Tr("Download complete • Verifying and installing..."));
 
         inst::ui::instPage::setInstInfoText("inst.info_page.top_info0"_lang + displayFileName + "...");
         inst::ui::instPage::setInstBarPerc(0);
@@ -283,7 +283,7 @@ namespace tin::install::nsp
             );
         }
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setProgressDetailText("Install complete");
+        inst::ui::instPage::setProgressDetailText(Tr("Install complete"));
 
         thrd_join(curlThread, NULL);
         thrd_join(writeThread, NULL);

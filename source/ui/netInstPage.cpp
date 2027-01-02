@@ -39,13 +39,13 @@ namespace inst::ui {
         this->timeText->SetColor(COLOR("#FFFFFFFF"));
         this->ipText = TextBlock::New(0, 26, "IP: --", 16);
         this->ipText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysLabelText = TextBlock::New(0, 6, "System Memory", 16);
+        this->sysLabelText = TextBlock::New(0, 6, Tr("System Memory"), 16);
         this->sysLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sysFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sysFreeText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdLabelText = TextBlock::New(0, 6, "microSD Card", 16);
+        this->sdLabelText = TextBlock::New(0, 6, Tr("microSD Card"), 16);
         this->sdLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sdFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sdFreeText->SetColor(COLOR("#FFFFFFFF"));
         this->sysBarBack = Rectangle::New(0, 30, 180, 6, COLOR("#FFFFFF33"));
         this->sysBarFill = Rectangle::New(0, 30, 0, 6, COLOR("#FF4D4DFF"));

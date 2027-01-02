@@ -125,7 +125,8 @@ Các file `ftp_listing`, `ftp_titles`, `ftp_transfer`, `ftp_bundle` không phụ
 - **Trong bản thử, máy tính đóng kết nối trước, không phải Switch.** Bên đóng trước còn giữ kết nối một lúc; Switch hết chỗ sau khoảng 30 lệnh và từ chối các lệnh tiếp theo.
 - **Màu sắc nằm ở một chỗ**: bảng `kBuiltIn` và các hằng bên dưới trong `source/util/theme.cpp`. Các trang vẫn gọi mã màu đỏ cũ của bản gốc (`#170909`, `#FF4D4D`...), và `Palette` đổi sang màu mới, nhờ vậy file theme của người dùng vẫn chạy. Vạch màu dưới thanh tiêu đề nằm trong `background.jpg` (dòng 72–74).
 - **Chế độ OLED (nền đen) giờ tắt mặc định** và lưu bằng khoá `oledBlack`. Khoá cũ `oledMode` mặc định là bật nên không cho biết người dùng có chọn nó hay không.
-- **Hộp thoại do app tự vẽ** (`source/ui/dialog.cpp`), vì hộp thoại của Plutonium luôn trắng và nhận cả cú chạm đã mở nó. Tham số `expired` làm câu hỏi tự đóng khi không còn ý nghĩa.
+- **Hộp thoại do app tự vẽ** (`source/ui/dialog.cpp`), vì hộp thoại của Plutonium luôn trắng và nhận cả cú chạm đã mở nó. Nhiều lựa chọn quá thì chia cột, vẫn không đủ chỗ thì cuộn. Tham số `expired` làm câu hỏi tự đóng khi không còn ý nghĩa.
+- **Luồng nào còn chạy khi thoát sẽ làm app văng** (ví dụ luồng giảm sáng của màn hình cài, máy chủ MTP). Dừng chúng ở cuối `main.cpp`; chưa thử lại trên Switch. Trang MTP đang chờ thì B thoát ngay, không hỏi.
 - **Không mở hộp thoại hay việc dài trước khi `IsShown()`**: lúc đó app đang sáng dần, mọi thứ mở ra sẽ tối suốt.
 - **Logo tự vẽ** (`logo.png`, 480×93, nguồn ở `tools/art`): nhân vật riêng, không dùng nhân vật của game có thật.
 - **Quét dừng khi cài game** để nhường mạng, xong thì chạy tiếp.
@@ -158,15 +159,37 @@ Gói nằm ngay dưới thư mục tên `Viet Hoa`, đa số chỉ có `<mã gam
 - **File đã bị sửa sau khi cài (khác dung lượng) thì không xoá khi gỡ.** Cheat không bị đụng tới.
 - **Tải bằng 3 kết nối**: đo 45 file nhỏ mất 26 giây với một kết nối, 11,5 giây với hai, 8,5 giây với ba.
 - **Hạ phiên bản**: cài update cũ trước, chép xong gói rồi mới gỡ bản mới hơn.
-- **Font của Switch thiếu chữ tiếng Việt** như "ệ", nên tên và hướng dẫn hiện không dấu (`WithoutVietnameseMarks`).
-
+- **Font của Switch thiếu chữ tiếng Việt** như "ệ"; xem mục "Tiếng Việt trong app". Dấu viết rời sau chữ (tên file từ máy Mac) thì hiện không dấu (`Displayable`).
+- **Ngôn ngữ phải chọn trong game được đoán từ ghi chú** (`FindLanguage`) và hiện thành dòng riêng; các ghi chú mâu thuẫn thì không hiện gì. Nội dung file .txt (tối đa 4 file, 16 KB mỗi file) đọc cùng lúc với danh sách file.
+- **`romfs_metadata.bin` do Atmosphère tự tạo** mỗi khi mở game có thư mục `romfs`: không tính là mod, không chép từ gói, và xoá theo khi game không còn `romfs`.
 - **Không dùng `std::filesystem::remove_all` trên Switch**: nó để lại thư mục. Dùng `DeleteTree` trong `mod_store.cpp`.
 
-Trên Switch đã thử: danh sách, trang xác nhận, cài, gỡ và cài lại gói #BLUD (10 file, 7 MB), mất mạng 15 giây rồi tự tải tiếp, huỷ khi đang tải; đã xem file trên thẻ sau mỗi bước bằng lệnh `card` của bản thử. Chủ dự án đã mở game: chọn tiếng Nhật thì ra chữ Việt (bản dịch thay chỗ một ngôn ngữ khác, mỗi gói mỗi khác). Chưa thử: tìm kiếm, game đã có mod, hạ phiên bản, gói có font hệ thống. Lệnh `tree` của bản thử liệt kê mọi file trên NAS (`tree 99 THƯ_MỤC` đọc cả cây bằng một kết nối).
+Trên Switch đã thử: danh sách, trang xác nhận, cài, gỡ và cài lại gói #BLUD (10 file, 7 MB), mất mạng 15 giây rồi tự tải tiếp, huỷ khi đang tải; đã xem file trên thẻ sau mỗi bước bằng lệnh `card` của bản thử. Chủ dự án đã mở game: chọn tiếng Nhật thì ra chữ Việt (bản dịch thay chỗ một ngôn ngữ khác, mỗi gói mỗi khác). Đã xem cả tìm kiếm, dòng ngôn ngữ và trang đọc hướng dẫn. Chưa thử: game đã có mod, hạ phiên bản, gói có font hệ thống. Lệnh `tree` của bản thử liệt kê mọi file trên NAS (`tree 99 THƯ_MỤC` đọc cả cây bằng một kết nối).
+
+## Tiếng Việt trong app (đang làm)
+
+Tiếng Việt là ngôn ngữ mặc định, đổi được trong Options. Ba bước: (1) phần FTP, Việt hoá, hàng chờ, màn hình cài; (2) Options và thông báo của trang chính; (3) Remote, USB, LAN, MTP, sao lưu save. Cả ba bước đã viết xong. Đã xem trên Switch: bước 1, bước 2, và các trang Other sources, thẻ nhớ, ổ USB (chưa cắm ổ), MTP (chưa nối máy tính). Chưa xem: Remote, LAN, NS-USBloader, sao lưu save, các hộp thoại ít gặp. Còn để tiếng Anh: lỗi cấu trúc file nguồn của Remote ("Custom index ..."), chỉ chủ máy chủ cần.
+
+- **Câu mới viết `Tr("English {0}", {giá_trị})`** và thêm bản dịch vào `texts` trong `romfs/lang/vi.json`; câu tiếng Anh là khoá. Test `translations` báo câu thiếu, thừa, hoặc lệch giá trị và ký hiệu nút. Các ngôn ngữ khác vẫn hiện tiếng Anh ở những câu này.
+- **Không dịch nội dung `throw`**: `ClassifyFailure` nhận ra lỗi bằng chữ tiếng Anh. Chỉ dịch lúc hiện ra.
+- **Lỗi từ `save_sync`, `cheat_manager`, `lan_discovery_scan`, `remoteInstall`, `offline_db_update`** để tiếng Anh trong code, dịch lúc hiện bằng `Tr(error)`; test `translations` tự tìm các câu đó.
+- **Font `Be Vietnam Pro`** (giấy phép OFL, `romfs/fonts`). `font_fallback.cpp` lấy chữ thiếu từ font kia: chữ Nhật từ font của máy, chữ Việt từ font này, nên không phải sửa Plutonium.
+- **Khoá cài đặt mới là `language`** (100 là tiếng Việt). Khoá cũ `languageSetting` bằng 99 là mặc định cũ nên chuyển sang tiếng Việt; ngôn ngữ đã tự chọn thì giữ.
 
 ## Tình trạng (2027-01-02)
 
 Nhánh làm việc: `feature/ftp-install`, chưa gộp vào `develop`.
+
+### Cần test sau trên Switch
+
+Mở Sphaira, `switch build`, rồi `switch start`. Xong mục nào thì xoá mục đó.
+
+1. **Văng khi khởi động lại lúc trang MTP đang chờ**: vào Other sources → MTP → chọn nơi cài, rồi gọi `switch load`. App phải tự mở lại. Đã sửa bằng `instPage::stopDimming` trong `main.cpp`, chưa thử lại; trước khi sửa thì app văng cả hai lần.
+2. Xem tiếng Việt ở các trang: Remote (chưa có địa chỉ thì mở bàn phím hệ thống, chặn lệnh từ máy tính), cài qua mạng LAN, NS-USBloader, sao lưu save.
+3. Màn hình đang cài từ thẻ nhớ, ổ USB, USB, LAN, MTP: các câu tiến độ mới dịch. Hỏi chủ dự án trước khi cài.
+4. Hộp thoại có quá nhiều lựa chọn thì cuộn được; form sửa Remote; các thông báo lỗi ít gặp.
+5. Việt hoá: game đã có mod cũ, hạ phiên bản, gói có font hệ thống. Hai mục sau phải nêu tên gói và hỏi trước.
+6. "Kiểm tra chữ ký NCA" trên máy của chủ dự án đang bật do bấm nhầm khi thử (trước đó tắt). Chờ chủ dự án quyết định, không tự đổi.
 
 Đã được xác nhận trên Switch: cài từ FTP; danh sách hiện ngay khi mở trang; quét hết 13.443 file (khoảng 7 phút ở nền); màn hình cài; cài game kèm update và nhiều DLC (file NSP/NSZ riêng) trong một lần; phát hiện rồi cài update và DLC còn thiếu; thêm game vào hàng chờ khi đang cài; huỷ giữa chừng rồi cài tiếp sau khi mở lại app; cài một game nhỏ kèm update vào thẻ SD bằng một lần bấm; cài lại, và huỷ khi đang cài lại; đổi thứ tự hàng chờ, bỏ qua file lỗi, thử lại, cài tiếp sau khi khởi động lại app; ba danh sách New Games/Updates/DLC; cài một file XCI 1,5 GB có game, update và 2 DLC. Ba lựa chọn bỏ bớt update hay DLC mới chỉ chạy bằng `dryrun`.
 
@@ -198,4 +221,3 @@ Kế hoạch chức năng, làm giống Tinfoil:
 3. Đợt 3 (New Games, New Updates, New DLC) đã xong.
 4. Đợt 4 (chọn update và DLC nằm trong file XCI) đã xong. Lệnh `dryrun` của bản thử đọc file rồi dừng trước khi cài.
 
-Việc nhỏ có thể làm: dịch chữ trên trang FTP theo ngôn ngữ của app.

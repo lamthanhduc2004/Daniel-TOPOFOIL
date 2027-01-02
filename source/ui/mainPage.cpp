@@ -106,10 +106,10 @@ namespace inst::ui {
             choice.isPreferred = preferredSet && AccountUidEqualsLocal(preferredUid, users[i]);
             std::string nickname = GetAccountNickname(users[i]);
             if (nickname.empty())
-                nickname = "User " + std::to_string(displayIndex);
+                nickname = Tr("User {0}", {std::to_string(displayIndex)});
             choice.label = nickname;
             if (choice.isPreferred)
-                choice.label += " [active]";
+                choice.label += " " + Tr("(Active)");
             outUsers.push_back(std::move(choice));
             displayIndex++;
         }
@@ -228,31 +228,31 @@ namespace inst::ui {
                 if (!checkResult.success) {
                     LOG_DEBUG("Offline DB startup check failed: %s\n", checkResult.error.c_str());
                 } else if (checkResult.updateAvailable) {
-                    std::string prompt = "A new Offline DB update is available.";
+                    std::string prompt = Tr("A new Offline DB update is available.");
                     if (!checkResult.localVersion.empty())
-                        prompt += "\nCurrent: " + checkResult.localVersion;
+                        prompt += "\n" + Tr("Current: {0}", {checkResult.localVersion});
                     if (!checkResult.remoteVersion.empty())
-                        prompt += "\nLatest: " + checkResult.remoteVersion;
-                    prompt += "\n\nInstall now?";
-                    int applyNow = mainApp->CreateShowDialog("Offline DB update", prompt, {"Update", "Later"}, false);
+                        prompt += "\n" + Tr("Latest: {0}", {checkResult.remoteVersion});
+                    prompt += "\n\n" + Tr("Install now?");
+                    int applyNow = mainApp->CreateShowDialog(Tr("Offline DB update"), prompt, {Tr("Update"), Tr("Later")}, false);
                     if (applyNow == 0) {
                         inst::ui::instPage::loadInstallScreen();
-                        inst::ui::instPage::setTopInstInfoText("Updating Offline DB");
-                        inst::ui::instPage::setInstInfoText("Preparing...");
+                        inst::ui::instPage::setTopInstInfoText(Tr("Updating Offline DB"));
+                        inst::ui::instPage::setInstInfoText(Tr("Preparing..."));
                         inst::ui::instPage::setInstBarPerc(0);
                         const auto apply = inst::offline::dbupdate::ApplyUpdate(inst::config::offlineDbManifestUrl, false,
                             [](const std::string& stage, double percent) {
-                                inst::ui::instPage::setInstInfoText(stage);
+                                inst::ui::instPage::setInstInfoText(Tr(stage));
                                 inst::ui::instPage::setInstBarPerc(percent);
                             });
                         mainApp->LoadStartPage();
                         if (!apply.success) {
-                            mainApp->CreateShowDialog("Offline DB update", "Update failed:\n" + apply.error, {"common.ok"_lang}, true);
+                            mainApp->CreateShowDialog(Tr("Offline DB update"), Tr("Update failed:") + "\n" + Tr(apply.error), {"common.ok"_lang}, true);
                         } else {
-                            std::string done = apply.updated ? "Offline DB updated successfully." : "Offline DB is already up to date.";
+                            std::string done = apply.updated ? Tr("Offline DB updated successfully.") : Tr("Offline DB is already up to date.");
                             if (!apply.version.empty())
-                                done += "\nVersion: " + apply.version;
-                            mainApp->CreateShowDialog("Offline DB update", done, {"common.ok"_lang}, true);
+                                done += "\n" + Tr("Version: {0}", {apply.version});
+                            mainApp->CreateShowDialog(Tr("Offline DB update"), done, {"common.ok"_lang}, true);
                         }
                     }
                 }
@@ -276,13 +276,13 @@ namespace inst::ui {
         this->timeText->SetColor(COLOR("#FFFFFFFF"));
         this->ipText = TextBlock::New(0, 26, "IP: --", 16);
         this->ipText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysLabelText = TextBlock::New(0, 6, "System Memory", 16);
+        this->sysLabelText = TextBlock::New(0, 6, Tr("System Memory"), 16);
         this->sysLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sysFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sysFreeText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdLabelText = TextBlock::New(0, 6, "microSD Card", 16);
+        this->sdLabelText = TextBlock::New(0, 6, Tr("microSD Card"), 16);
         this->sdLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sdFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sdFreeText->SetColor(COLOR("#FFFFFFFF"));
         this->sysBarBack = Rectangle::New(0, 30, 180, 6, COLOR("#FFFFFF33"));
         this->sysBarFill = Rectangle::New(0, 30, 0, 6, COLOR("#FF4D4DFF"));
@@ -295,13 +295,13 @@ namespace inst::ui {
         this->batteryOutline = Rectangle::New(0, 0, 24, 12, COLOR("#FFFFFF66"));
         this->batteryFill = Rectangle::New(0, 0, 0, 10, COLOR("#4CD964FF"));
         this->batteryCap = Rectangle::New(0, 0, 3, 6, COLOR("#FFFFFF66"));
-        const std::string mainButtonsText = "\uE0E0 Select    \uE0E1 Back";
+        const std::string mainButtonsText = Tr("\uE0E0 Select    \uE0E1 Back");
         this->butText = TextBlock::New(10, 678, mainButtonsText, 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
         this->bottomHintSegments = BuildBottomHintSegments(mainButtonsText, 10, 20);
         this->backupUserPickerRect = Rectangle::New(196, 102, 888, 516, inst::config::oledMode ? COLOR("#000000EE") : COLOR("#170909EE"));
         this->backupUserPickerRect->SetVisible(false);
-        this->backupUserPickerTitle = TextBlock::New(222, 124, "Select user account to back up", 24);
+        this->backupUserPickerTitle = TextBlock::New(222, 124, Tr("Select user account to back up"), 24);
         this->backupUserPickerTitle->SetColor(COLOR("#FFFFFFFF"));
         this->backupUserPickerTitle->SetVisible(false);
         this->optionMenu = inst::theme::Menu::New(222, 168, 836, COLOR("#FFFFFF00"), 50, 7, 22);
@@ -313,7 +313,7 @@ namespace inst::ui {
             this->optionMenu->SetScrollbarColor(inst::theme::Color("scrollbar", COLOR("#17090980")));
         }
         this->optionMenu->SetVisible(false);
-        this->backupUserPickerHint = TextBlock::New(222, 584, "A Select    B Cancel", 18);
+        this->backupUserPickerHint = TextBlock::New(222, 584, Tr("A Select    B Cancel"), 18);
         this->backupUserPickerHint->SetColor(COLOR("#FFFFFFFF"));
         this->backupUserPickerHint->SetVisible(false);
         this->installMenuItem = pu::ui::elm::MenuItem::New("main.menu.sd"_lang);
@@ -351,7 +351,7 @@ namespace inst::ui {
             "main.menu.net"_lang,
             "main.menu.backup"_lang,
             "main.menu.set"_lang,
-            "Games on the FTP server"
+            Tr("Games on the FTP server")
         };
         const std::vector<std::string> gridIcons = {
             inst::theme::Asset("romfs:/images/icons/remote.png"),
@@ -499,7 +499,7 @@ namespace inst::ui {
         if (inst::config::remoteLegacyMode) {
             mainApp->CreateShowDialog(
                 "main.menu.backup"_lang,
-                "Save data backups are disabled while Tinfoil Mode is enabled.",
+                Tr("Save data backups are disabled while Tinfoil Mode is enabled."),
                 {"common.ok"_lang},
                 true
             );
@@ -515,7 +515,7 @@ namespace inst::ui {
         std::string userError;
         if (!ListBackupUsers(users, userError)) {
             // Device saves do not require an account to be present.
-            users.push_back({{}, "Device (shared saves)", true});
+            users.push_back({{}, Tr("Device (shared saves)"), true});
         }
 
         std::vector<std::string> userLabels;
@@ -546,7 +546,7 @@ namespace inst::ui {
             inst::config::setConfig();
         }
 
-        std::string backupNote = inst::util::softwareKeyboard("Backup note (required)", "", 120);
+        std::string backupNote = inst::util::softwareKeyboard(Tr("Backup note (required)"), "", 120);
         auto trimAscii = [](const std::string& value) {
             const std::size_t start = value.find_first_not_of(" \t\r\n");
             if (start == std::string::npos)
@@ -556,30 +556,30 @@ namespace inst::ui {
         };
         backupNote = trimAscii(backupNote);
         if (backupNote.empty()) {
-            mainApp->CreateShowDialog("main.menu.backup"_lang, "Backup canceled. A note is required.", {"common.ok"_lang}, true);
+            mainApp->CreateShowDialog("main.menu.backup"_lang, Tr("Backup canceled. A note is required."), {"common.ok"_lang}, true);
             return;
         }
 
         inst::ui::instPage::loadInstallScreen();
         inst::ui::instPage::setTopInstInfoText("main.menu.backup"_lang);
-        inst::ui::instPage::setInstInfoText("Loading backup data...");
-        inst::ui::instPage::setProgressDetailText("Fetching server save metadata...");
+        inst::ui::instPage::setInstInfoText(Tr("Loading backup data..."));
+        inst::ui::instPage::setProgressDetailText(Tr("Fetching server save metadata..."));
         inst::ui::instPage::setInstBarPerc(10);
 
         std::vector<remoteInstStuff::RemoteItem> remoteSaveItems;
         std::string remoteFetchWarning;
         inst::save_sync::FetchRemoteSaveItems(remoteUrl, inst::config::remoteUser, inst::config::remotePass, remoteSaveItems, remoteFetchWarning);
 
-        inst::ui::instPage::setInstInfoText("Scanning local saves...");
-        inst::ui::instPage::setProgressDetailText("Reading user and shared device saves...");
+        inst::ui::instPage::setInstInfoText(Tr("Scanning local saves..."));
+        inst::ui::instPage::setProgressDetailText(Tr("Reading user and shared device saves..."));
         inst::ui::instPage::setInstBarPerc(45);
 
         std::vector<inst::save_sync::SaveSyncEntry> entries;
         std::string buildWarning;
         inst::save_sync::BuildEntriesForUser(remoteSaveItems, &selectedUid, entries, buildWarning);
 
-        inst::ui::instPage::setInstInfoText("Preparing upload list...");
-        inst::ui::instPage::setProgressDetailText("Filtering local save entries...");
+        inst::ui::instPage::setInstInfoText(Tr("Preparing upload list..."));
+        inst::ui::instPage::setProgressDetailText(Tr("Filtering local save entries..."));
         inst::ui::instPage::setInstBarPerc(75);
 
         std::vector<const inst::save_sync::SaveSyncEntry*> localEntries;
@@ -589,14 +589,14 @@ namespace inst::ui {
                 localEntries.push_back(&entry);
         }
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setProgressDetailText("Ready.");
+        inst::ui::instPage::setProgressDetailText(Tr("Ready."));
 
         if (localEntries.empty()) {
             inst::ui::instPage::clearProgressDetailText();
             mainApp->LoadLayout(mainApp->mainPage);
             mainApp->CreateShowDialog(
                 "main.menu.backup"_lang,
-                "No local user or device save data found.\nLaunch games once to create save data, then retry.",
+                Tr("No local user or device save data found.\nLaunch games once to create save data, then retry."),
                 {"common.ok"_lang},
                 true);
             return;
@@ -619,17 +619,16 @@ namespace inst::ui {
         mainApp->LoadLayout(mainApp->mainPage);
         const int confirm = mainApp->CreateShowDialog(
             "main.menu.backup"_lang,
-            "Upload all local saves to the server now?\n"
-            "Remote: " + inst::util::shortenString(remoteDisplayName, 86, false) + "\n"
-            "Saves to upload: " + std::to_string(localEntries.size()) + "\nIncludes shared device saves.",
-            {"Upload All", "common.cancel"_lang},
+            Tr("Upload all local saves to the server now?\nRemote: {0}\nSaves to upload: {1}\nIncludes shared device saves.",
+                {inst::util::shortenString(remoteDisplayName, 86, false), std::to_string(localEntries.size())}),
+            {Tr("Upload All"), "common.cancel"_lang},
             false);
         if (confirm != 0)
             return;
 
         inst::ui::instPage::loadInstallScreen();
         inst::ui::instPage::setTopInstInfoText("main.menu.backup"_lang);
-        inst::ui::instPage::setInstInfoText("Preparing uploads...");
+        inst::ui::instPage::setInstInfoText(Tr("Preparing uploads..."));
         inst::ui::instPage::setInstBarPerc(0);
         inst::ui::instPage::setProgressDetailText("0/" + std::to_string(localEntries.size()));
 
@@ -640,10 +639,10 @@ namespace inst::ui {
             const auto* entry = localEntries[i];
             const std::size_t current = i + 1;
             const int progress = static_cast<int>((current * 100) / localEntries.size());
-            const std::string titleName = (entry->titleName.empty() ? "Unknown title" : entry->titleName) +
-                (entry->deviceSave ? " [Device]" : "");
+            const std::string titleName = (entry->titleName.empty() ? Tr("Unknown title") : entry->titleName) +
+                (entry->deviceSave ? " " + Tr("[Device]") : "");
             inst::ui::instPage::setInstallIconFromTitleId(entry->titleId);
-            inst::ui::instPage::setInstInfoText("Uploading " + std::to_string(current) + "/" + std::to_string(localEntries.size()) + ": " + inst::util::shortenString(titleName, 64, false));
+            inst::ui::instPage::setInstInfoText(Tr("Uploading {0}/{1}: {2}", {std::to_string(current), std::to_string(localEntries.size()), inst::util::shortenString(titleName, 64, false)}));
             inst::ui::instPage::setProgressDetailText(inst::util::shortenString(titleName, 68, false));
             inst::ui::instPage::setInstBarPerc(progress);
 
@@ -653,16 +652,16 @@ namespace inst::ui {
                 continue;
             }
 
-            failedTitles.push_back(entry->titleName.empty() ? "Unknown title" : entry->titleName);
+            failedTitles.push_back(entry->titleName.empty() ? Tr("Unknown title") : entry->titleName);
             if (firstError.empty())
                 firstError = error;
         }
 
-        std::string summary = "Uploaded " + std::to_string(uploadedCount) + " of " + std::to_string(localEntries.size()) + " saves.";
+        std::string summary = Tr("Uploaded {0} of {1} saves.", {std::to_string(uploadedCount), std::to_string(localEntries.size())});
         if (!failedTitles.empty()) {
-            summary += "\nFailed: " + std::to_string(failedTitles.size());
-            summary += "\nFirst failure: " + (firstError.empty() ? "Save upload failed." : firstError);
-            summary += "\nExamples:";
+            summary += "\n" + Tr("Failed: {0}", {std::to_string(failedTitles.size())});
+            summary += "\n" + Tr("First failure: {0}", {firstError.empty() ? Tr("Save upload failed.") : Tr(firstError)});
+            summary += "\n" + Tr("Examples:");
             const std::size_t maxList = failedTitles.size() < 3 ? failedTitles.size() : 3;
             for (std::size_t i = 0; i < maxList; i++)
                 summary += "\n- " + inst::util::shortenString(failedTitles[i], 56, false);
@@ -670,10 +669,10 @@ namespace inst::ui {
         if (uploadedCount > 0) {
             const std::string warning = !buildWarning.empty() ? buildWarning : remoteFetchWarning;
             if (!warning.empty())
-                summary += "\nWarning: " + warning;
+                summary += "\n" + Tr("Warning: {0}", {Tr(warning)});
         }
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setInstInfoText("Backup complete.");
+        inst::ui::instPage::setInstInfoText(Tr("Backup complete."));
         inst::ui::instPage::clearProgressDetailText();
         inst::ui::instPage::clearInstallIcon();
         mainApp->LoadLayout(mainApp->mainPage);

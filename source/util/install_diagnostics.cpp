@@ -1,4 +1,5 @@
 #include "util/install_diagnostics.hpp"
+#include "util/lang.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -212,16 +213,16 @@ namespace inst::diag {
     std::string BuildUserMessage(const InstallFailure& failure)
     {
         if (failure.canceled)
-            return failure.summary;
+            return Tr(failure.summary);
 
-        std::string text = failure.summary + "\nCategory: " + failure.category;
+        std::string text = Tr(failure.summary) + "\n" + Tr("Category: {0}", {Tr(failure.category)});
         if (!failure.code.empty())
-            text += "\nCode: " + failure.code;
+            text += "\n" + Tr("Code: {0}", {failure.code});
         if (!failure.recommendation.empty())
-            text += "\nHint: " + failure.recommendation;
+            text += "\n" + Tr("Hint: {0}", {Tr(failure.recommendation)});
         if (IsVerboseEnabled() && !failure.rawMessage.empty())
             text += "\n\nRaw: " + failure.rawMessage;
-        text += "\n\nLog: " + GetInstallLogPath();
+        text += "\n\n" + Tr("Log: {0}", {GetInstallLogPath()});
         return text;
     }
 

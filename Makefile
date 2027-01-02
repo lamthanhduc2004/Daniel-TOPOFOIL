@@ -114,6 +114,9 @@ LDFLAGS	:=	$(filter-out -g,$(LDFLAGS))
 LDFLAGS	+=	-Wl,--gc-sections
 endif
 
+# Fonts for letters that the font of the console lacks, see font_fallback.cpp.
+LDFLAGS	+=	-Wl,--wrap=TTF_OpenFont -Wl,--wrap=TTF_OpenFontRW -Wl,--wrap=TTF_SizeUTF8 -Wl,--wrap=TTF_RenderUTF8_Blended_Wrapped
+
 ifeq ($(DEV_REMOTE),1)
 LDFLAGS	+=	-Wl,--wrap=padUpdate -Wl,--wrap=SDL_RenderPresent -Wl,--wrap=swkbdShow -Wl,--wrap=hidGetTouchScreenStates -Wl,--wrap=recv -Wl,--wrap=send -Wl,--wrap=poll -Wl,--wrap=connect
 endif

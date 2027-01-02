@@ -74,6 +74,9 @@ unit_tests() {
     unit ftp-queue "$app" -DFTP_LIBRARY_NO_NETWORK ftp_queue_tests.cpp $src/ftp_queue.cpp $src/ftp_library.cpp $src/ftp_listing.cpp
     unit lan lan_discovery_tests.cpp $src/lan_discovery.cpp $src/lan_discovery_scan.cpp
     unit remote "$app" remote_connection_tests.cpp $src/config.cpp
+    ( perl tests/translations.pl ) > "$OUT/translations.log" 2>&1 &
+    NAMES+=(translations)
+    PIDS+=($!)
     unit dev-remote dev_remote_tests.cpp $src/dev_remote_server.cpp
     collect
     echo "skipped theme (needs SDL2 on this computer: make -C tests)"

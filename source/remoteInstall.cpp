@@ -1187,7 +1187,7 @@ namespace {
         try {
             nlohmann::json remote = nlohmann::json::parse(body);
             if (remote.contains("error") && remote["error"].is_string()) {
-                error = "Remote login failed. " + remote["error"].get<std::string>();
+                error = Tr("Remote login failed.") + " " + remote["error"].get<std::string>();
                 return sections;
             }
             std::string googleApiKey;
@@ -2340,23 +2340,23 @@ namespace remoteInstStuff {
         if (headerList) curl_slist_free_all(headerList);
         if (canceled()) return false;
         if (response.curlCode != CURLE_OK) {
-            error = response.curlCode == CURLE_OPERATION_TIMEDOUT ? "Screenshot request timed out. Close the description and try again."
-                : "Unable to retrieve screenshots. Check the remote connection.";
+            error = response.curlCode == CURLE_OPERATION_TIMEDOUT ? Tr("Screenshot request timed out. Close the description and try again.")
+                : Tr("Unable to retrieve screenshots. Check the remote connection.");
             return false;
         }
         // Shop auth/host-verification failures can be JSON errors with HTTP 200.
         const auto payload = nlohmann::json::parse(response.body, nullptr, false);
         if (payload.is_object() && payload.contains("error")) {
-            error = payload["error"].is_string() ? payload["error"].get<std::string>() : "The remote could not provide screenshot information.";
-            if (error.empty()) error = "The remote could not provide screenshot information.";
-            error = "Screenshots: " + error;
+            error = payload["error"].is_string() ? payload["error"].get<std::string>() : Tr("The remote could not provide screenshot information.");
+            if (error.empty()) error = Tr("The remote could not provide screenshot information.");
+            error = Tr("Screenshots: {0}", {error});
             return false;
         }
         if (response.responseCode < 200 || response.responseCode >= 300) {
             if (response.responseCode == 404) error = "Update AeroFoil to enable the shop screenshot API.";
             else if (response.responseCode == 403) error = "Screenshots are restricted for this title.";
             else if (response.responseCode == 503) error = "Title information is temporarily unavailable. Close the description and try again.";
-            else error = "Screenshot request failed (HTTP " + std::to_string(response.responseCode) + ").";
+            else error = Tr("Screenshot request failed (HTTP {0}).", {std::to_string(response.responseCode)});
             return false;
         }
         if (!payload.is_object() || !payload.contains("success") || !payload["success"].is_boolean() || !payload["success"].get<bool>()
@@ -2484,7 +2484,7 @@ namespace remoteInstStuff {
             return false;
         }
         if (fetch.responseCode < 200 || fetch.responseCode >= 300) {
-            error = "Cheat download failed (HTTP " + std::to_string(fetch.responseCode) + ").";
+            error = Tr("Cheat download failed (HTTP {0}).", {std::to_string(fetch.responseCode)});
             return false;
         }
         text = std::move(fetch.body);
@@ -2529,7 +2529,7 @@ namespace remoteInstStuff {
         if (rc != CURLE_OK) { error = curl_easy_strerror(rc); return false; }
         if (responseCode == 401 || responseCode == 403) { error = "AeroFoil rejected the upload: this Remote account is not an admin."; return false; }
         if (responseCode == 404 || responseCode == 405) { error = "This AeroFoil server does not support cheat uploads."; return false; }
-        if (responseCode < 200 || responseCode >= 300) { error = "Cheat upload failed (HTTP " + std::to_string(responseCode) + ")."; return false; }
+        if (responseCode < 200 || responseCode >= 300) { error = Tr("Cheat upload failed (HTTP {0}).", {std::to_string(responseCode)}); return false; }
         try { const auto body = nlohmann::json::parse(response); if (body.contains("success") && body["success"].is_boolean() && !body["success"].get<bool>()) { error = body.value("error", "AeroFoil rejected the upload."); return false; } } catch (...) { /* Some AeroFoil versions return an empty success body. */ }
         return true;
     }
@@ -2892,7 +2892,7 @@ namespace remoteInstStuff {
 
             helper.CommitAll();
             inst::ui::instPage::setInstBarPerc(100);
-            inst::ui::instPage::setProgressDetailText("Download complete • Verifying and installing...");
+            inst::ui::instPage::setProgressDetailText(Tr("Download complete • Verifying and installing..."));
             return true;
         }
     }
@@ -2953,7 +2953,7 @@ namespace remoteInstStuff {
 
         std::vector<inst::ui::QueueEntry> queueEntries;
         for (const auto& item : catalog) {
-            std::string detail = item.appType == NcmContentMetaType_Patch ? "Update" : (item.appType == NcmContentMetaType_AddOnContent ? "DLC" : "Game");
+            std::string detail = item.appType == NcmContentMetaType_Patch ? Tr("Update") : (item.appType == NcmContentMetaType_AddOnContent ? "DLC" : Tr("Game"));
             if (item.size) detail += "  •  " + FormatOneDecimal(static_cast<double>(item.size) / (item.size >= 1000000000 ? 1000000000.0 : 1000000.0)) + (item.size >= 1000000000 ? " GB" : " MB");
             queueEntries.push_back({item.name, item.url, detail, GetRemoteIconCachePath(item, false), GetOfflineLookupTitleId(item), item.hasIconUrl ? item.iconUrl : ""});
         }
@@ -2992,7 +2992,7 @@ namespace remoteInstStuff {
                 bool isXci = IsXciExtension(catalog[i].name) || IsXciExtension(catalog[i].url) ||
                     IsXciMagic(catalog[i].url, catalog[i].requestHeaders);
                 if (isXci) {
-                    inst::ui::instPage::setInstInfoText("Transfer received. Install started...");
+                    inst::ui::instPage::setInstInfoText(Tr("Transfer received. Install started..."));
                     inst::diag::NoteInstallStarted(currentName);
                     if (!InstallXciHttpStream(catalog[i].url, catalog[i].requestHeaders, destStorageId)) {
                         THROW_FORMAT("Failed to install XCI from remote.");
@@ -3007,7 +3007,7 @@ namespace remoteInstStuff {
                 }
 
                 LOG_DEBUG("%s\n", "Preparing installation");
-                inst::ui::instPage::setInstInfoText("Transfer received. Install started...");
+                inst::ui::instPage::setInstInfoText(Tr("Transfer received. Install started..."));
                 inst::ui::instPage::setInstBarPerc(0);
                 inst::diag::NoteInstallStarted(currentName);
                 installTask->Prepare();
@@ -3015,7 +3015,7 @@ namespace remoteInstStuff {
                 inst::diag::RecordSuccess(currentName);
                 ++completedCount;
                 inst::ui::instPage::finishQueuedItem();
-                inst::ui::instPage::setInstInfoText("Install succeeded: " + currentName);
+                inst::ui::instPage::setInstInfoText(Tr("Install succeeded: {0}", {currentName}));
             }
         }
         catch (std::exception& e) {
@@ -3028,9 +3028,9 @@ namespace remoteInstStuff {
             const auto failure = inst::diag::ClassifyFailure(errorText);
             inst::diag::RecordFailure(failedName, failure);
             if (failure.canceled) {
-                inst::ui::instPage::setInstInfoText("Installation canceled.");
+                inst::ui::instPage::setInstInfoText(Tr("Installation canceled."));
                 inst::ui::instPage::setInstBarPerc(0);
-                inst::ui::mainApp->CreateShowDialog("Canceled", inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
+                inst::ui::mainApp->CreateShowDialog(Tr("Canceled"), inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
             } else {
                 inst::ui::instPage::setInstInfoText("inst.info_page.failed"_lang + failedName);
                 inst::ui::instPage::setInstBarPerc(0);
@@ -3046,13 +3046,13 @@ namespace remoteInstStuff {
                 const bool googleDriveFileUnavailable = currentGoogleDriveWithoutApiKey &&
                     lowerError.find("http status 404") != std::string::npos;
                 const std::string userMessage = googleApiKeyRequired
-                    ? "Selected file requires a Google Drive API key. It is missing from the index file."
+                    ? Tr("Selected file requires a Google Drive API key. It is missing from the index file.")
                     : (googleDriveFileUnavailable
-                        ? "Google Drive could not find this file or does not allow access to it. Verify the gdrive file ID and sharing permissions."
+                        ? Tr("Google Drive could not find this file or does not allow access to it. Verify the gdrive file ID and sharing permissions.")
                         : inst::diag::BuildUserMessage(failure));
                 const std::string messageWithSource = currentIndexSourceUrl.empty()
                     ? userMessage
-                    : userMessage + "\n\nIndex source: " + currentIndexSourceUrl;
+                    : userMessage + "\n\n" + Tr("Index source: {0}", {currentIndexSourceUrl});
                 inst::ui::mainApp->CreateShowDialog("inst.info_page.failed"_lang + failedName + "!", messageWithSource, {"common.ok"_lang}, true);
                 audioThread.join();
             }

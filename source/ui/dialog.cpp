@@ -83,21 +83,30 @@ namespace inst::ui {
 
         const int pictureSpace = picture ? Width(picture) + 30 : 0;
         const int optionWidth = widest + 48;
-        const int rowWidth = count * optionWidth + (count - 1) * kGap;
-        const bool stacked = rowWidth > kMaxWidth - 2 * kMargin;
-        const int width = std::clamp(std::max({kMinWidth, Width(heading) + pictureSpace + 2 * kMargin, bodyWidth + pictureSpace + 2 * kMargin,
-            (stacked ? optionWidth : rowWidth) + 2 * kMargin}), kMinWidth, kMaxWidth);
-        const int optionsHeight = stacked ? count * kOptionHeight + (count - 1) * kGap : kOptionHeight;
         const int textHeight = std::max(Height(heading) + (body.empty() ? 0 : 20 + bodyHeight), picture ? Height(picture) : 0);
+        const auto rowWidth = [&](int columns) { return columns * optionWidth + (columns - 1) * kGap; };
+        const auto fits = [&](int columns) { return rowWidth(columns) <= kMaxWidth - 2 * kMargin; };
+        // All in one row, or below each other, in more columns when they are too many.
+        // What still has no place is reached by scrolling.
+        const int maxRows = std::max(1, (kScreenHeight - 20 - 34 - textHeight - 34 - 30 + kGap) / (kOptionHeight + kGap));
+        int columns = fits(count) ? count : 1;
+        while (columns < count && (count + columns - 1) / columns > maxRows && fits(columns + 1)) columns++;
+        const int rows = (count + columns - 1) / columns;
+        const int shownRows = std::min(rows, maxRows);
+        const int width = std::clamp(std::max({kMinWidth, Width(heading) + pictureSpace + 2 * kMargin, bodyWidth + pictureSpace + 2 * kMargin,
+            rowWidth(columns) + 2 * kMargin}), kMinWidth, kMaxWidth);
+        const int optionsHeight = shownRows * kOptionHeight + (shownRows - 1) * kGap;
         const int height = std::min(kScreenHeight - 20, 34 + textHeight + 34 + optionsHeight + 30);
         const int left = (kScreenWidth - width) / 2;
         const int top = (kScreenHeight - height) / 2;
-        const int each = stacked ? width - 2 * kMargin : (width - 2 * kMargin - (count - 1) * kGap) / count;
-        const auto optionX = [&](int index) { return left + kMargin + (stacked ? 0 : index * (each + kGap)); };
-        const auto optionY = [&](int index) { return top + height - 30 - optionsHeight + (stacked ? index * (kOptionHeight + kGap) : 0); };
+        const int each = (width - 2 * kMargin - (columns - 1) * kGap) / columns;
+        int firstRow = 0;
+        const auto visible = [&](int index) { return index / columns >= firstRow && index / columns < firstRow + shownRows; };
+        const auto optionX = [&](int index) { return left + kMargin + index % columns * (each + kGap); };
+        const auto optionY = [&](int index) { return top + height - 30 - optionsHeight + (index / columns - firstRow) * (kOptionHeight + kGap); };
         const auto optionAt = [&](int x, int y) {
             for (int i = 0; i < count; i++)
-                if (x >= optionX(i) && x < optionX(i) + each && y >= optionY(i) && y < optionY(i) + kOptionHeight) return i;
+                if (visible(i) && x >= optionX(i) && x < optionX(i) + each && y >= optionY(i) && y < optionY(i) + kOptionHeight) return i;
             return -1;
         };
 
@@ -110,8 +119,11 @@ namespace inst::ui {
             if (!closing) {
                 const auto down = app.GetButtonsDown();
                 const auto touch = app.GetTouchState();
-                if (down & (stacked ? HidNpadButton_AnyUp : HidNpadButton_AnyLeft)) selected = std::max(0, selected - 1);
-                else if (down & (stacked ? HidNpadButton_AnyDown : HidNpadButton_AnyRight)) selected = std::min(count - 1, selected + 1);
+                if ((down & HidNpadButton_AnyUp) && selected >= columns) selected -= columns;
+                else if ((down & HidNpadButton_AnyDown) && selected / columns < rows - 1) selected = std::min(count - 1, selected + columns);
+                else if ((down & HidNpadButton_AnyLeft) && selected % columns > 0) selected--;
+                else if ((down & HidNpadButton_AnyRight) && selected % columns < columns - 1) selected = std::min(count - 1, selected + 1);
+                firstRow = std::clamp(firstRow, selected / columns - shownRows + 1, selected / columns);
                 if (touch.count > 0) {
                     const int over = optionAt(static_cast<int>(touch.touches[0].x), static_cast<int>(touch.touches[0].y));
                     if (!touching) touched = over;
@@ -145,7 +157,13 @@ namespace inst::ui {
                 lineY += line ? std::max(kLineHeight, Height(line) + 4) : kLineHeight / 2;
             }
             if (picture) draw(picture, left + width - kMargin - Width(picture), top + 34);
+            if (rows > shownRows) {
+                const int barTop = top + height - 30 - optionsHeight;
+                drawer->RenderRoundedRectangleFill(Faded(button, alpha), left + width - 22, barTop, 6, optionsHeight, 3);
+                drawer->RenderRoundedRectangleFill(Faded(focus, alpha), left + width - 22, barTop + optionsHeight * firstRow / rows, 6, optionsHeight * shownRows / rows, 3);
+            }
             for (int i = 0; i < count; i++) {
+                if (!visible(i)) continue;
                 const bool on = i == selected;
                 drawer->RenderRoundedRectangleFill(Faded(on ? focus : button, alpha), optionX(i), optionY(i), each, kOptionHeight, 14);
                 const auto label = on ? chosen[i] : plain[i];

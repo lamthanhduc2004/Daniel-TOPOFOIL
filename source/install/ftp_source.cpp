@@ -24,7 +24,7 @@ namespace tin::install
             control.waitsMs = {2000, 5000, 10000};
             control.canceled = [] { return inst::ui::instPage::isInstallCancelRequested(); };
             control.onRetry = [](int retry) {
-                inst::ui::instPage::setProgressDetailText("Connection lost, reconnecting (" + std::to_string(retry) + "/3)...");
+                inst::ui::instPage::setProgressDetailText(Tr("Connection lost, reconnecting ({0}/3)...", {std::to_string(retry)}));
             };
             control.confirmRetry = [](const inst::ftp::Status&) {
                 inst::ui::instPage::wakeScreen();
@@ -77,7 +77,7 @@ namespace tin::install
                 {
                     if (m_stalled || Clock::now() - m_lastData.load() < std::chrono::seconds(4)) return;
                     m_stalled = true;
-                    inst::ui::instPage::setProgressDetailText("No data from the server, waiting...");
+                    inst::ui::instPage::setProgressDetailText(Tr("No data from the server, waiting..."));
                 }
 
                 void Downloading()
@@ -105,7 +105,7 @@ namespace tin::install
                     const std::string speed = Megabytes(m_speed) + " MB/s";
                     inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + m_name);
                     inst::ui::instPage::setInstBarPerc(done / total * 100.0);
-                    inst::ui::instPage::setProgressDetailText("Downloaded " + Megabytes(done) + " / " + Megabytes(total) + " MB • Down " + speed + WriteSpeed() + " • ETA " + eta);
+                    inst::ui::instPage::setProgressDetailText(Tr("Downloaded {0} / {1} MB", {Megabytes(done), Megabytes(total)}) + " • " + Tr("Down {0}", {speed}) + WriteSpeed() + " • " + Tr("{0} left", {eta}));
                 }
 
                 void Installing()
@@ -117,10 +117,10 @@ namespace tin::install
                     const double total = static_cast<double>(m_writer.GetTotalDataSize());
                     inst::ui::instPage::setInstInfoText("inst.info_page.top_info0"_lang + m_name + "...");
                     inst::ui::instPage::setInstBarPerc(done / total * 100.0);
-                    inst::ui::instPage::setProgressDetailText("Installing " + Megabytes(done) + " / " + Megabytes(total) + " MB" + WriteSpeed());
+                    inst::ui::instPage::setProgressDetailText(Tr("Installing {0} / {1} MB", {Megabytes(done), Megabytes(total)}) + WriteSpeed());
                 }
             private:
-                std::string WriteSpeed() const { return m_writeSpeed > 0.0 ? " • Write " + Megabytes(m_writeSpeed) + " MB/s" : ""; }
+                std::string WriteSpeed() const { return m_writeSpeed > 0.0 ? " • " + Tr("Write {0} MB/s", {Megabytes(m_writeSpeed)}) : ""; }
 
                 tin::data::BufferedPlaceholderWriter& m_writer;
                 std::string m_name;
@@ -154,7 +154,7 @@ namespace tin::install
         const auto pause = [] { std::this_thread::sleep_for(std::chrono::milliseconds(1)); };
 
         inst::ui::instPage::setInstInfoText("inst.info_page.downloading"_lang + part);
-        inst::ui::instPage::setProgressDetailText("Waiting for the server...");
+        inst::ui::instPage::setProgressDetailText(Tr("Waiting for the server..."));
         inst::ui::instPage::setInstBarPerc(0);
         std::thread writeThread([&] {
             try {
@@ -206,7 +206,7 @@ namespace tin::install
         ThrowOnFailure(status);
         writer.close();
         inst::ui::instPage::setInstBarPerc(100);
-        inst::ui::instPage::setProgressDetailText("Finishing...");
+        inst::ui::instPage::setProgressDetailText(Tr("Finishing..."));
     }
 
     void FTPNSP::StreamToPlaceholder(std::shared_ptr<nx::ncm::ContentStorage>& contentStorage, NcmContentId placeholderId)

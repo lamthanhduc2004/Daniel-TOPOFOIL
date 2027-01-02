@@ -4,6 +4,7 @@
 #include <mutex>
 #include <thread>
 #include <stdexcept>
+#include "util/lang.hpp"
 #include "ui/MainApplication.hpp"
 #include "ui/instPage.hpp"
 #include "util/util.hpp"
@@ -182,13 +183,13 @@ namespace inst::ui {
         this->timeText->SetColor(COLOR("#FFFFFFFF"));
         this->ipText = TextBlock::New(0, 26, "IP: --", 16);
         this->ipText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysLabelText = TextBlock::New(0, 6, "System Memory", 16);
+        this->sysLabelText = TextBlock::New(0, 6, Tr("System Memory"), 16);
         this->sysLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sysFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sysFreeText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdLabelText = TextBlock::New(0, 6, "microSD Card", 16);
+        this->sdLabelText = TextBlock::New(0, 6, Tr("microSD Card"), 16);
         this->sdLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sdFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sdFreeText->SetColor(COLOR("#FFFFFFFF"));
         this->sysBarBack = Rectangle::New(0, 30, 180, 6, COLOR("#FFFFFF33"));
         this->sysBarFill = Rectangle::New(0, 30, 0, 6, COLOR("#FF4D4DFF"));
@@ -208,7 +209,7 @@ namespace inst::ui {
         this->installBar = pu::ui::elm::ProgressBar::New(10, 600, 850, 40, 100.0f);
         this->installBar->SetColor(COLOR("#222222FF"));
         this->installBar->SetProgressColor(COLOR("#FF4D4DFF"));
-        this->hintText = TextBlock::New(0, 678, " Back", 20);
+        this->hintText = TextBlock::New(0, 678, "\uE0E1 " + Tr("Back"), 20);
         this->hintText->SetColor(COLOR("#FFFFFFFF"));
         this->hintText->SetX(1280 - 10 - this->hintText->GetTextWidth());
         this->hintText->SetVisible(false);
@@ -267,7 +268,7 @@ namespace inst::ui {
             auto label = TextBlock::New(x, y, value, size);
             label->SetColor(color); addQueueElement(label); return label;
         };
-        this->activeQueueLabel = queueLabel(64, 173, "NOW INSTALLING", 18, COLOR("#FF7777FF"));
+        this->activeQueueLabel = queueLabel(64, 173, Tr("NOW INSTALLING"), 18, COLOR("#FF7777FF"));
         this->activeQueueTitle = queueLabel(48, 216, "", 24, COLOR("#FFFFFFFF"));
         this->queueProgressLabel = queueLabel(264, 326, "0%", 52, COLOR("#FF4D4DFF"));
         queueLabel(264, 391, "CONTENT PROGRESS", 14, COLOR("#A8A8B8FF"));
@@ -303,7 +304,7 @@ namespace inst::ui {
     void instPage::setInstInfoText(std::string text) {
         if (!mainApp->IsUiThread()) { mainApp->PostInstallUiUpdate("info", [=] { setInstInfoText(text); }); return; }
         auto page = mainApp->instpage;
-        if (page->installActive && isInstallCancelRequested()) text = "Cancelling install...";
+        if (page->installActive && isInstallCancelRequested()) text = Tr("Cancelling install...");
         if (page->HasQueuePresentation()) FitQueueText(page->installInfoText, text, 432);
         else page->installInfoText->SetText(text);
         mainApp->CallForRender();
@@ -410,7 +411,7 @@ namespace inst::ui {
 
     void instPage::configureQueue(const std::vector<std::string>& names, const std::vector<size_t>& selected) {
         std::vector<QueueEntry> entries;
-        for (const auto& name : names) entries.push_back({name, "", "Waiting to install", ""});
+        for (const auto& name : names) entries.push_back({name, "", Tr("Waiting to install"), ""});
         configureQueue(entries, selected);
     }
 
@@ -517,29 +518,31 @@ namespace inst::ui {
         mainApp->instpage->screenBlank->SetVisible(false); NotifyInstallTouchActivity();
     }
 
+    void instPage::stopDimming() { StopInstallDimSession(); }
+
     void instPage::finishInstall() {
         if (!mainApp->IsUiThread()) { mainApp->RunOnUiThread([] { finishInstall(); }); return; }
         auto page = mainApp->instpage;
         if (page->queueBrowserOpen) showQueue();
         page->queueBrowser = {}; page->queueChanged = {}; page->installActive = false; page->screenBlank->SetVisible(false); StopInstallDimSession();
-        page->activeQueueLabel->SetText("FINISHED"); page->activeQueueTitle->SetText("");
-        page->hintText->SetText(" Back"); page->hintText->SetX(1280 - 10 - page->hintText->GetTextWidth());
-        page->bottomHintSegments = BuildBottomHintSegments(" Back", page->hintText->GetX(), 20);
+        page->activeQueueLabel->SetText(Tr("FINISHED")); page->activeQueueTitle->SetText("");
+        page->hintText->SetText("\uE0E1 " + Tr("Back")); page->hintText->SetX(1280 - 10 - page->hintText->GetTextWidth());
+        page->bottomHintSegments = BuildBottomHintSegments("\uE0E1 " + Tr("Back"), page->hintText->GetX(), 20);
     }
 
     void instPage::refreshQueue() {
-        if (queueNames.empty()) hintText->SetText(" Screen off     Cancel");
+        if (queueNames.empty()) hintText->SetText("\uE0E2 " + Tr("Screen off") + "    \uE0E1 " + Tr("Cancel"));
         else {
             const auto pending = queue.snapshot(); const size_t count = pending.size();
             queueSelection = count ? std::min(queueSelection, count - 1) : 0;
             const size_t first = queueSelection / kQueueVisibleRows * kQueueVisibleRows;
-            FitQueueText(activeQueueTitle, activeQueueName.empty() ? "Waiting for the next title" : activeQueueName, 432);
-            activeQueueLabel->SetText(activeQueueName.empty() && queueBrowserOpen ? "WAITING FOR TITLES" : "NOW INSTALLING");
-            queueSummary->SetText(std::to_string(count) + " waiting   •   " + std::to_string(queue.completedCount()) + " completed" +
-                (queue.failures().empty() ? "" : "   •   " + std::to_string(queue.failures().size()) + " failed"));
-            queuePageText->SetText(count ? std::to_string(first + 1) + "–" + std::to_string(std::min(count, first + kQueueVisibleRows)) + " of " + std::to_string(count) : "Queue clear");
+            FitQueueText(activeQueueTitle, activeQueueName.empty() ? Tr("Waiting for the next title") : activeQueueName, 432);
+            activeQueueLabel->SetText(activeQueueName.empty() && queueBrowserOpen ? Tr("WAITING FOR TITLES") : Tr("NOW INSTALLING"));
+            queueSummary->SetText(Tr("{0} waiting   •   {1} completed", {std::to_string(count), std::to_string(queue.completedCount())}) +
+                (queue.failures().empty() ? "" : "   •   " + Tr("{0} failed", {std::to_string(queue.failures().size())})));
+            queuePageText->SetText(count ? Tr("{0} of {1}", {std::to_string(first + 1) + "–" + std::to_string(std::min(count, first + kQueueVisibleRows)), std::to_string(count)}) : Tr("Queue clear"));
             queuePageText->SetX(1232 - queuePageText->GetTextWidth()); queueEmptyText->SetVisible(count == 0);
-            queueEmptyText->SetText(queueBrowser ? "No titles waiting\nPress \uE0EF to add more." : "No titles waiting\nThe current install continues.");
+            queueEmptyText->SetText(queueBrowser ? Tr("No titles waiting\nPress \uE0EF to add more.") : Tr("No titles waiting\nThe current install continues."));
             for (size_t row = 0; row < kQueueVisibleRows; ++row) {
                 const bool visible = first + row < count;
                 queueRows[row]->SetVisible(visible); queueRowNumbers[row]->SetVisible(visible); queueRowTitles[row]->SetVisible(visible);
@@ -550,11 +553,11 @@ namespace inst::ui {
                 queueRows[row]->SetColor(selected ? inst::theme::Color("highlight", COLOR("#542329FF")) : COLOR("#222228FF"));
                 queueRowTitles[row]->SetColor(selected ? inst::theme::Color("selected_text", COLOR("#FFFFFFFF")) : COLOR("#FFFFFFFF"));
                 queueRowNumbers[row]->SetText(std::to_string(position + 1)); FitQueueText(queueRowTitles[row], entry.name, 454);
-                FitQueueText(queueRowDetails[row], (position == 0 ? "Next to install  •  " : "Waiting  •  ") + entry.detail, 454);
-                queueRowActions[row]->SetText(selected ? "\uE0E3 Remove" : "");
+                FitQueueText(queueRowDetails[row], (position == 0 ? Tr("Next to install") : Tr("Waiting")) + "  •  " + entry.detail, 454);
+                queueRowActions[row]->SetText(selected ? "\uE0E3 " + Tr("Remove") : "");
                 loadQueueIcon(row, pending[position]);
             }
-            hintText->SetText(std::string("\uE0E3 Remove    \uE0E4/\uE0E5 Move    ") + (queueBrowser ? "\uE0EF Add titles    " : "") + "\uE0E2 Screen off    \uE0E1 Cancel");
+            hintText->SetText("\uE0E3 " + Tr("Remove") + "    \uE0E4/\uE0E5 " + Tr("Move") + "    " + (queueBrowser ? "\uE0EF " + Tr("Add titles") + "    " : "") + "\uE0E2 " + Tr("Screen off") + "    \uE0E1 " + Tr("Cancel"));
         }
         hintText->SetX(1280 - 10 - hintText->GetTextWidth()); bottomHintSegments = BuildBottomHintSegments(hintText->GetText(), hintText->GetX(), 20);
     }
@@ -661,17 +664,24 @@ namespace inst::ui {
             if (changed && queueChanged) queueChanged();
         }
         if (Down & HidNpadButton_B) {
+            // Waiting for a computer: nothing runs that could be canceled or lost.
+            if (installActive && !mainApp->IsInstallWorkActive() && inst::mtp::IsInstallServerRunning() && !inst::mtp::IsStreamInstallActive()) {
+                finishInstall();
+                inst::mtp::StopInstallServer();
+                loadMainMenu();
+                return;
+            }
             if (installActive) {
                 if (isInstallCancelRequested()) return;
                 // The installation goes on, and may even end, while this is open.
-                if (mainApp->CreateShowDialog("Stop now?", "What is being downloaded will have to start again.", {"Continue", "Stop"}, false, "",
+                if (mainApp->CreateShowDialog(Tr("Stop now?"), Tr("What is being downloaded will have to start again."), {Tr("Continue"), Tr("Stop")}, false, "",
                         [this] { return !installActive; }) != 1 ||
                     !installActive) return;
                 requestInstallCancel();
                 if (inst::mtp::IsStreamInstallActive()) { inst::mtp::CancelStreamInstall(); finishInstall(); }
-                setInstInfoText("Cancelling install..."); return;
+                setInstInfoText(Tr("Cancelling install...")); return;
             }
-            if (!hintText->IsVisible()) { requestInstallCancel(); setInstInfoText("Cancelling install..."); return; }
+            if (!hintText->IsVisible()) { requestInstallCancel(); setInstInfoText(Tr("Cancelling install...")); return; }
             if (inst::mtp::IsInstallServerRunning()) inst::mtp::StopInstallServer();
             loadMainMenu();
         }

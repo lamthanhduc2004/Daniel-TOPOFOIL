@@ -79,6 +79,33 @@ static void TestCheck()
     CHECK(check("translated.nsp", {{game, 0}}).need == PackageNeed::Installed && !check("translated.nsp", {}).update);
 }
 
+static void TestTexts()
+{
+    const auto language = [](const std::string& note) { const auto found = FindLanguage({note}); return (found.console ? "console " : "") + found.language; };
+    CHECK(language("Vao game chon cai dat doi ngon ngu sang tieng Nhat") == "Japanese");
+    CHECK(language("cai viet hoa roi doi ngon ngu cua may sang tieng Japan roi vao game") == "console Japanese");
+    CHECK(language("doi ngon ngu may switch sang tieng nhat") == "console Japanese");
+    CHECK(language("chuyen ngon ngu Simplified Chinese") == "Simplified Chinese");
+    CHECK(language("vao cai dat chuyen ngon ngu sang trung quoc") == "Chinese");
+    CHECK(language("vao game chon ngon ngu endlish") == "English");
+    CHECK(language("neu chua co tieng Viet thi chinh thanh tieng trung") == "Chinese");
+    CHECK(language("cai xong vao game setting chon tieng Viet") == "Vietnamese");
+    CHECK(language("chon ngon ngu dau tien la co tieng Viet") == "the first one in the list");
+    CHECK(language("v\xc3\xa0o game chuy\xe1\xbb\x83n ng\xc3\xb4n ng\xe1\xbb\xaf sang ti\xe1\xba\xbfng vi\xe1\xbb\x87t") == "Vietnamese");
+    CHECK(language("cai update duoi nsp de ha phien ban game roi moi cai Viet Hoa").empty());
+    CHECK(language("Dung cho update moi nhat v10137848").empty());
+    CHECK(FindLanguage({"chon ngon ngu polish", "chon ngon ngu tieng nga"}).language.empty());
+
+    const auto plan = PlanLocalization("/p", {{"/p/empty.txt", true, 0, ""}, {"/p/guide.txt", true, 50, ""}});
+    CHECK(plan.notes.size() == 2 && plan.texts.size() == 1 && plan.texts[0].path == "/p/guide.txt");
+    const auto decode = [](const std::string& text) { return DecodeText(std::vector<std::uint8_t>(text.begin(), text.end())); };
+    CHECK(decode("\xEF\xBB\xBF" "a\r\nb\r\n\r\n") == "a\nb");
+    CHECK(decode(std::string("\xFF\xFE" "a\0\xC7\x1E", 6)) == "a\xE1\xBB\x87");
+    CHECK(decode(std::string("\xFE\xFF\0a", 4)) == "a");
+    CHECK(decode("ab\xE1\xBB") == "ab" && decode("ab\xE1\xBB\x87") == "ab\xE1\xBB\x87");
+    CHECK(decode("").empty());
+}
+
 static void TestFind()
 {
     Library library;
@@ -101,6 +128,7 @@ int main()
     TestPlan();
     TestFind();
     TestCheck();
+    TestTexts();
     if (failures == 0) std::cout << "ftp localization tests passed\n";
     return failures == 0 ? 0 : 1;
 }

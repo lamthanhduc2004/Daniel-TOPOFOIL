@@ -82,6 +82,8 @@ namespace inst::ui {
             // Makes a dialog visible while the screen is off or dimmed.
             static void wakeScreen();
             static void finishInstall();
+            // Before the app ends: its thread would otherwise end the app with an error.
+            static void stopDimming();
         private:
             inst::InstallQueue queue;
             std::vector<std::string> queueNames;

@@ -1049,13 +1049,13 @@ namespace inst::ui {
         this->timeText->SetColor(COLOR("#FFFFFFFF"));
         this->ipText = TextBlock::New(0, 26, "IP: --", 16);
         this->ipText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysLabelText = TextBlock::New(0, 6, "System Memory", 16);
+        this->sysLabelText = TextBlock::New(0, 6, Tr("System Memory"), 16);
         this->sysLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sysFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sysFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sysFreeText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdLabelText = TextBlock::New(0, 6, "microSD Card", 16);
+        this->sdLabelText = TextBlock::New(0, 6, Tr("microSD Card"), 16);
         this->sdLabelText->SetColor(COLOR("#FFFFFFFF"));
-        this->sdFreeText = TextBlock::New(0, 42, "Free --", 16);
+        this->sdFreeText = TextBlock::New(0, 42, Tr("Free --"), 16);
         this->sdFreeText->SetColor(COLOR("#FFFFFFFF"));
         this->sysBarBack = Rectangle::New(0, 30, 180, 6, COLOR("#FFFFFF33"));
         this->sysBarFill = Rectangle::New(0, 30, 0, 6, COLOR("#FF4D4DFF"));
@@ -1145,7 +1145,7 @@ namespace inst::ui {
         this->gridTitleText = TextBlock::New(10, 649, "", 18);
         this->gridTitleText->SetColor(inst::theme::Color("selected_text", COLOR("#FFFFFFFF")));
         this->gridTitleText->SetVisible(false);
-        this->imageLoadingText = TextBlock::New(0, 116, "Fetching images...", 16);
+        this->imageLoadingText = TextBlock::New(0, 116, Tr("Fetching images..."), 16);
         this->imageLoadingText->SetColor(COLOR("#FFFFFFFF"));
         this->imageLoadingText->SetVisible(false);
         this->listMarqueeMaskRect = Rectangle::New(0, 0, 0, 0, this->menu->GetOnFocusColor());
@@ -1205,7 +1205,7 @@ namespace inst::ui {
         this->saveVersionSelectorDetailText = TextBlock::New(114, 524, "", 18);
         this->saveVersionSelectorDetailText->SetColor(COLOR("#FFFFFFFF"));
         this->saveVersionSelectorDetailText->SetVisible(false);
-        this->saveVersionSelectorHintText = TextBlock::New(114, 614, "A Download    B Back", 18);
+        this->saveVersionSelectorHintText = TextBlock::New(114, 614, Tr("A Download    B Back"), 18);
         this->saveVersionSelectorHintText->SetColor(COLOR("#FFFFFFFF"));
         this->saveVersionSelectorHintText->SetVisible(false);
         this->sectionHighlight = Rectangle::New(430, 78, 420, 32, inst::theme::Color("highlight", COLOR("#FFFFFF22")), 12);
@@ -1421,7 +1421,7 @@ namespace inst::ui {
         }
 
         this->imageLoadingText->SetText(
-            "Fetching images " + std::to_string(completed) + "/" + std::to_string(total));
+            Tr("Fetching images {0}/{1}", {std::to_string(completed), std::to_string(total)}));
         this->imageLoadingText->SetX(990);
 
         if (completed < total) {
@@ -1613,13 +1613,13 @@ namespace inst::ui {
     std::string remoteInstPage::getAllSortModeLabel() const {
         switch (this->allSortMode) {
             case 1:
-                return "Name Z-A";
+                return Tr("Name Z-A");
             case 2:
-                return "Date Old-New";
+                return Tr("Date Old-New");
             case 3:
-                return "Date New-Old";
+                return Tr("Date New-Old");
             default:
-                return "Name A-Z";
+                return Tr("Name A-Z");
         }
     }
 
@@ -1633,23 +1633,22 @@ namespace inst::ui {
             return;
         }
         const auto& section = this->remoteSections[this->selectedSectionIndex];
-        this->pageInfoText->SetText(ClipBrowseText(queueAddMode ? "Add to queue  •  " + section.title : section.title, 26, 396));
+        this->pageInfoText->SetText(ClipBrowseText(queueAddMode ? Tr("Add to queue") + "  •  " + Tr(section.title) : Tr(section.title), 26, 396));
         this->pageInfoText->SetY(81);
         CenterTextX(this->pageInfoText);
-        std::string rightInfo = std::to_string(section.items.size()) + " titles";
+        std::string rightInfo = Tr("{0} titles", {std::to_string(section.items.size())});
         if (!this->searchQuery.empty()) {
             std::string query = inst::util::shortenString(this->searchQuery, 28, true);
-            rightInfo += "   •   Search: " + query;
+            rightInfo += "   •   " + Tr("Search: {0}", {query});
         }
         if (this->isAllSection()) {
             if (!rightInfo.empty())
                 rightInfo += " | ";
-            rightInfo += "Sort: " + this->getAllSortModeLabel();
+            rightInfo += Tr("Sort: {0}", {this->getAllSortModeLabel()});
         } else {
             if (!rightInfo.empty())
                 rightInfo += " | ";
-            rightInfo += "Sort: ";
-            rightInfo += this->getBrowseSortLabel();
+            rightInfo += Tr("Sort: {0}", {this->getBrowseSortLabel()});
         }
 
         if (!rightInfo.empty()) {
@@ -1713,27 +1712,27 @@ namespace inst::ui {
             return this->selectedSectionIndex;
         };
         const int previous = neighbor(-1), next = neighbor(1);
-        text(this->previousSectionText, "  " + ClipBrowseText(this->remoteSections[previous].title, 18, 320));
-        text(this->nextSectionText, ClipBrowseText(this->remoteSections[next].title, 18, 320) + "  ");
+        text(this->previousSectionText, "  " + ClipBrowseText(Tr(this->remoteSections[previous].title), 18, 320));
+        text(this->nextSectionText, ClipBrowseText(Tr(this->remoteSections[next].title), 18, 320) + "  ");
         this->nextSectionText->SetX(1256 - this->nextSectionText->GetTextWidth());
         this->sectionHighlight->SetVisible(true);
         this->previousSectionText->SetVisible(this->remoteSections.size() > 1);
         this->nextSectionText->SetVisible(this->remoteSections.size() > 1);
-        std::string context = std::to_string(this->visibleItems.size()) + " titles";
-        if (!this->searchQuery.empty()) context += "   •   Search: " + this->searchQuery;
-        context += "   •   Sort: " + (this->isAllSection() ? this->getAllSortModeLabel() : std::string(this->getBrowseSortLabel()));
+        std::string context = Tr("{0} titles", {std::to_string(this->visibleItems.size())});
+        if (!this->searchQuery.empty()) context += "   •   " + Tr("Search: {0}", {this->searchQuery});
+        context += "   •   " + Tr("Sort: {0}", {this->isAllSection() ? this->getAllSortModeLabel() : this->getBrowseSortLabel()});
         text(this->searchInfoText, ClipBrowseText(context, 16, 920));
         this->searchInfoText->SetVisible(true);
-        std::string summary = this->visibleItems.empty() ? "No titles"
-            : std::to_string(std::max(0, selected) + 1) + " of " + std::to_string(this->visibleItems.size());
+        std::string summary = this->visibleItems.empty() ? Tr("No titles")
+            : Tr("{0} of {1}", {std::to_string(std::max(0, selected) + 1), std::to_string(this->visibleItems.size())});
         if (this->remoteGridMode && !this->visibleItems.empty()) {
-            summary = "Page " + std::to_string(selected / kGridItemsPerPage + 1) + "/"
-                + std::to_string((this->visibleItems.size() + kGridItemsPerPage - 1) / kGridItemsPerPage);
+            summary = Tr("Page {0} of {1}", {std::to_string(selected / kGridItemsPerPage + 1),
+                std::to_string((this->visibleItems.size() + kGridItemsPerPage - 1) / kGridItemsPerPage)});
         }
         if (!this->selectedItems.empty()) {
             std::uint64_t bytes = 0;
             for (const auto& item : this->selectedItems) bytes += item.size;
-            summary += "   •   " + std::to_string(this->selectedItems.size()) + " selected";
+            summary += "   •   " + Tr("{0} selected", {std::to_string(this->selectedItems.size())});
             const auto size = FormatSizeText(bytes);
             if (!size.empty()) summary += " · " + size;
         }
@@ -1741,15 +1740,15 @@ namespace inst::ui {
         this->browseSummaryText->SetX(1256 - this->browseSummaryText->GetTextWidth());
         this->browseSummaryText->SetVisible(true);
         const auto status = [&](const remoteInstStuff::RemoteItem& item) -> std::string {
-            if (item.isCheat) return "Cheat";
-            if (!item.saveId.empty() || this->isSaveSyncSection()) return "Save backup";
-            std::string type = IsDlcItem(item) ? "DLC" : (IsUpdateItem(item) ? "Update" : "Game");
+            if (item.isCheat) return Tr("Cheat");
+            if (!item.saveId.empty() || this->isSaveSyncSection()) return Tr("Save backup");
+            std::string type = IsDlcItem(item) ? "DLC" : (IsUpdateItem(item) ? Tr("Update") : Tr("Game"));
             std::uint64_t baseId = 0;
             const bool installedBase = IsBaseItem(item) && DeriveBaseTitleId(item, baseId)
                 && this->installedSnapshot.baseInstalled.count(baseId) > 0
                 && this->installedSnapshot.baseInstalled.at(baseId);
-            if (this->isInstalledSection() || installedBase) type += "  •  Installed";
-            else if (this->queueAddMode && !instPage::canEnqueueTitle(item.url)) type += "  •  Queued";
+            if (this->isInstalledSection() || installedBase) type += "  •  " + Tr("Installed");
+            else if (this->queueAddMode && !instPage::canEnqueueTitle(item.url)) type += "  •  " + Tr("Queued");
             return type;
         };
         const bool marqueeVisible = this->remoteGridMode && selected >= 0
@@ -1794,9 +1793,9 @@ namespace inst::ui {
             text(this->focusedTitleText, ClipBrowseText(OverflowText::NormalizeSingleLineText(item.name), 22, 320));
             std::string detail = status(item);
             const auto size = FormatSizeText(item.size);
-            if (!size.empty()) detail += "\nSize: " + size;
-            if (item.hasAppVersion) detail += "\nVersion: " + std::to_string(item.appVersion);
-            if (item.hasReleaseDate) detail += "\nReleased: " + FormatReleaseDate(item.releaseDate);
+            if (!size.empty()) detail += "\n" + Tr("Size: {0}", {size});
+            if (item.hasAppVersion) detail += "\n" + Tr("Version: {0}", {std::to_string(item.appVersion)});
+            if (item.hasReleaseDate) detail += "\n" + Tr("Released: {0}", {FormatReleaseDate(item.releaseDate)});
             text(this->focusedMetadataText, detail);
         }
         for (int row = 0; row < kBrowseVisibleRows; ++row) {
@@ -1814,7 +1813,7 @@ namespace inst::ui {
             const bool selectedForInstall = std::any_of(this->selectedItems.begin(), this->selectedItems.end(), [&](const auto& entry) {
                 return !item.url.empty() && entry.url == item.url;
             });
-            text(this->listRowSelections[row], selectedForInstall ? "✓ Selected" : "");
+            text(this->listRowSelections[row], selectedForInstall ? "✓ " + Tr("Selected") : "");
             if (fastScroll) continue;
             const auto iconPath = GetRemoteGridIconCachePath(item);
             const bool cached = !iconPath.empty() && std::filesystem::exists(iconPath);
@@ -1834,7 +1833,7 @@ namespace inst::ui {
 
     void remoteInstPage::refreshLoadingStagesText()
     {
-        const std::string title = this->refreshingLibrary ? "Refreshing library..." : "inst.remote.loading"_lang;
+        const std::string title = this->refreshingLibrary ? Tr("Refreshing library...") : "inst.remote.loading"_lang;
         if (this->loadingStagesText->GetText() != title) {
             this->loadingStagesText->SetText(title);
             CenterTextX(this->loadingStagesText);
@@ -1860,21 +1859,21 @@ namespace inst::ui {
         if (transfer) {
             char detail[96];
             if (downloaded == 0) {
-                this->loadingTransferDetail = "Waiting for Remote";
+                this->loadingTransferDetail = Tr("Waiting for Remote");
             } else if (total > 0) {
-                std::snprintf(detail, sizeof(detail), "%.1f / %.1f MiB received",
+                std::snprintf(detail, sizeof(detail), "%.1f / %.1f MiB",
                     downloaded / 1048576.0, total / 1048576.0);
-                this->loadingTransferDetail = detail;
+                this->loadingTransferDetail = Tr("{0} received", {detail});
             } else {
-                std::snprintf(detail, sizeof(detail), "%.1f MiB received", downloaded / 1048576.0);
-                this->loadingTransferDetail = detail;
+                std::snprintf(detail, sizeof(detail), "%.1f MiB", downloaded / 1048576.0);
+                this->loadingTransferDetail = Tr("{0} received", {detail});
             }
         }
         std::string detail = this->loadingTransferDetail;
         if (!detail.empty()) detail += "   |   ";
-        detail += std::to_string(elapsed / frequency) + "s elapsed";
+        detail += Tr("{0} s elapsed", {std::to_string(elapsed / frequency)});
         if (elapsed / frequency >= 15 && transfer)
-            detail += "   |   Still working...";
+            detail += "   |   " + Tr("Still working...");
         if (this->loadingDetailText->GetText() != detail) {
             this->loadingDetailText->SetText(detail);
             CenterTextX(this->loadingDetailText);
@@ -1937,15 +1936,15 @@ namespace inst::ui {
         this->updateLoadingActivity();
     }
 
-    const char* remoteInstPage::getBrowseSortLabel() const
+    std::string remoteInstPage::getBrowseSortLabel() const
     {
         switch (this->browseSortMode) {
             case BrowseSortMode::DateDesc:
-                return inst::config::remoteLegacyMode ? "Release Date" : "Date";
+                return inst::config::remoteLegacyMode ? Tr("Release Date") : Tr("Date");
             case BrowseSortMode::NameAsc:
-                return "Name";
+                return Tr("Name");
             default:
-                return "Remote Order";
+                return Tr("Remote Order");
         }
     }
 
@@ -1994,26 +1993,25 @@ namespace inst::ui {
     void remoteInstPage::openSortDialog()
     {
         const bool allSection = this->isAllSection();
-        std::string details = "Current sort: ";
-        details += allSection ? this->getAllSortModeLabel() : this->getBrowseSortLabel();
+        const std::string details = Tr("Current sort: {0}", {allSection ? this->getAllSortModeLabel() : this->getBrowseSortLabel()});
         std::vector<std::string> options;
         if (allSection) {
             options = {
-                "Name A-Z",
-                "Name Z-A",
-                "Date Old-New",
-                "Date New-Old"
+                Tr("Name A-Z"),
+                Tr("Name Z-A"),
+                Tr("Date Old-New"),
+                Tr("Date New-Old")
             };
         } else {
             options = {
-                inst::config::remoteLegacyMode ? "Sort by Release Date" : "Sort by Date",
-                "Sort by Name",
-                "Use Remote Order"
+                inst::config::remoteLegacyMode ? Tr("Sort by Release Date") : Tr("Sort by Date"),
+                Tr("Sort by Name"),
+                Tr("Use Remote Order")
             };
         }
         options.push_back("common.cancel"_lang);
 
-        const int choice = mainApp->CreateShowDialog("Sort Remote", details, options, false);
+        const int choice = mainApp->CreateShowDialog(Tr("Sort Remote"), details, options, false);
         if (choice < 0)
             return;
 
@@ -2330,24 +2328,24 @@ namespace inst::ui {
 
     void remoteInstPage::updateButtonsText() {
         if (queueAddMode) {
-            this->setButtonsText(GameListHints(" Select     Add to queue     Queue    / Sections     Search     View"));
+            this->setButtonsText(GameListHints(Tr(" Select     Add to queue     Queue    / Sections     Search     View")));
             return;
         }
         if (this->saveVersionSelectorVisible) {
             if (this->saveVersionSelectorDeleteMode)
-                this->setButtonsText(" Delete Backup    / Select Version     Back");
+                this->setButtonsText(Tr(" Delete Backup    / Select Version     Back"));
             else
-                this->setButtonsText(" Download    / Select Version     Back");
+                this->setButtonsText(Tr(" Download    / Select Version     Back"));
         }
         else if (this->isSaveSyncSection())
-            this->setButtonsText(" Manage Save     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
+            this->setButtonsText(Tr(" Manage Save     Refresh    / Section     Search    \uE0C5 Sort     Cancel"));
         else if (this->isCheatsSection())
-            this->setButtonsText(" Manage Cheat     Install All     Refresh    / Section     Search    \xEE\x83\x85 Sort     Cancel");
+            this->setButtonsText(Tr(" Manage Cheat     Install All     Refresh    / Section     Search    \uE0C5 Sort     Cancel"));
         else if (this->isInstalledSection())
-            this->setButtonsText(" Details     Refresh    / Section     Search    \xEE\x83\x85 Sort     View     Cancel");
+            this->setButtonsText(Tr(" Details     Refresh    / Section     Search    \uE0C5 Sort     View     Cancel"));
         else {
             std::string buttonsText = GameListHints("inst.remote.buttons_all"_lang);
-            buttonsText += "    \xEE\x83\x85 Sort";
+            buttonsText += "    \uE0C5 " + Tr("Sort");
             this->setButtonsText(buttonsText);
         }
     }
@@ -2529,7 +2527,7 @@ namespace inst::ui {
             icon->SetVisible(false);
 
         const int previousSectionIndex = this->selectedSectionIndex;
-        this->setLoadingProgressStage("Loading save sync list...");
+        this->setLoadingProgressStage(Tr("Loading save sync list..."));
         this->setLoadingProgress(-1, true);
         mainApp->CallForRender();
         this->buildSaveSyncSection(this->activeRemoteUrl);
@@ -2626,22 +2624,22 @@ namespace inst::ui {
         for (const auto& entry : this->saveSyncEntries) {
             remoteInstStuff::RemoteItem item;
             item.name = entry.titleName;
-            item.name += entry.saveType == "device" ? " [Device]" : (entry.saveType == "account" ? " [Account]" : " [Unknown type]");
+            item.name += " " + (entry.saveType == "device" ? Tr("[Device]") : (entry.saveType == "account" ? Tr("[Account]") : Tr("[Unknown type]")));
             item.saveType = entry.saveType;
             if (entry.localAvailable && entry.remoteAvailable) {
                 if (entry.remoteVersions.size() > 1) {
-                    item.name += " [Console + Server x" + std::to_string(entry.remoteVersions.size()) + "]";
+                    item.name += " " + Tr("[Console + Server x{0}]", {std::to_string(entry.remoteVersions.size())});
                 } else {
-                    item.name += " [Console + Server]";
+                    item.name += " " + Tr("[Console + Server]");
                 }
             }
             else if (entry.localAvailable)
-                item.name += " [Console]";
+                item.name += " " + Tr("[Console]");
             else if (entry.remoteAvailable) {
                 if (entry.remoteVersions.size() > 1) {
-                    item.name += " [Server x" + std::to_string(entry.remoteVersions.size()) + "]";
+                    item.name += " " + Tr("[Server x{0}]", {std::to_string(entry.remoteVersions.size())});
                 } else {
-                    item.name += " [Server]";
+                    item.name += " " + Tr("[Server]");
                 }
             }
             item.url = entry.remoteDownloadUrl;
@@ -2740,7 +2738,7 @@ namespace inst::ui {
         this->saveVersionSelectorMenu->ClearItems();
         for (std::size_t i = 0; i < this->saveVersionSelectorVersions.size(); i++) {
             const auto& version = this->saveVersionSelectorVersions[i];
-            std::string created = version.createdAt.empty() ? "Unknown date" : inst::util::shortenString(version.createdAt, 19, false);
+            std::string created = version.createdAt.empty() ? Tr("Unknown date") : inst::util::shortenString(version.createdAt, 19, false);
             std::string sizeText = FormatSizeText(version.size);
             if (sizeText.empty())
                 sizeText = "-";
@@ -2755,14 +2753,14 @@ namespace inst::ui {
         });
         this->saveVersionSelectorMenu->SetSelectedIndex(0);
 
-        this->saveVersionSelectorTitleText->SetText((deleteMode ? "Delete Save Backup: " : "Save Versions: ") + inst::util::shortenString(entry.titleName, 72, true));
+        this->saveVersionSelectorTitleText->SetText(Tr(deleteMode ? "Delete Save Backup: {0}" : "Save Versions: {0}", {inst::util::shortenString(entry.titleName, 72, true)}));
         this->saveVersionSelectorRect->SetVisible(true);
         this->saveVersionSelectorTitleText->SetVisible(true);
         this->saveVersionSelectorMenu->SetVisible(true);
         this->saveVersionSelectorDetailText->SetVisible(true);
         this->saveVersionSelectorHintText->SetVisible(true);
         this->saveVersionSelectorVisible = true;
-        this->saveVersionSelectorHintText->SetText(deleteMode ? "A Delete Backup    B Back" : "A Download    B Back");
+        this->saveVersionSelectorHintText->SetText(deleteMode ? Tr("A Delete Backup    B Back") : Tr("A Download    B Back"));
         this->menu->SetVisible(false);
         this->updateButtonsText();
         this->refreshSaveVersionSelectorDetailText();
@@ -2813,17 +2811,15 @@ namespace inst::ui {
             selectedIndex = static_cast<int>(this->saveVersionSelectorVersions.size()) - 1;
 
         const auto& version = this->saveVersionSelectorVersions[static_cast<std::size_t>(selectedIndex)];
-        std::string created = version.createdAt.empty() ? "Unknown date" : version.createdAt;
+        std::string created = version.createdAt.empty() ? Tr("Unknown date") : version.createdAt;
         std::string sizeText = FormatSizeText(version.size);
         if (sizeText.empty())
             sizeText = "-";
         std::string note = version.note.empty() ? "-" : inst::util::shortenString(version.note, 84, false);
         std::string saveId = version.saveId.empty() ? "-" : inst::util::shortenString(version.saveId, 48, false);
         std::string details =
-            "Selected " + std::to_string(selectedIndex + 1) + "/" + std::to_string(this->saveVersionSelectorVersions.size()) + "\n"
-            "Date: " + created + "    Size: " + sizeText + "\n"
-            "Note: " + note + "\n"
-            "ID: " + saveId;
+            Tr("Selected {0}/{1}\nDate: {2}    Size: {3}\nNote: {4}\nID: {5}", {std::to_string(selectedIndex + 1),
+                std::to_string(this->saveVersionSelectorVersions.size()), created, sizeText, note, saveId});
         this->saveVersionSelectorDetailText->SetText(details);
     }
 
@@ -2861,7 +2857,7 @@ namespace inst::ui {
                     const int overwriteChoice = mainApp->CreateShowDialog(
                         "inst.remote.save_sync.title"_lang,
                         "inst.remote.save_sync.dialog.replace_local_prompt"_lang +
-                            (it->deviceSave ? "\nThis device save is shared by all users on this console." : ""),
+                            (it->deviceSave ? "\n" + Tr("This device save is shared by all users on this console.") : ""),
                         {"common.yes"_lang, "common.no"_lang},
                         false);
                     if (overwriteChoice != 0)
@@ -2885,7 +2881,7 @@ namespace inst::ui {
                 const int confirmDelete = mainApp->CreateShowDialog(
                     "inst.remote.save_sync.title"_lang,
                     "inst.remote.save_sync.dialog.delete_selected_fmt"_lang + "\nID: " + inst::util::shortenString(saveIdText, 52, false),
-                    {"Delete", "common.cancel"_lang},
+                    {Tr("Delete"), "common.cancel"_lang},
                     false);
                 if (confirmDelete != 0)
                     return true;
@@ -2910,8 +2906,8 @@ namespace inst::ui {
                 mainApp->LoadLayout(mainApp->remoteinstPage);
             if (!ok) {
                 if (error.empty())
-                    error = "Save sync failed.";
-                mainApp->CreateShowDialog("inst.remote.save_sync.title"_lang, error, {"common.ok"_lang}, true);
+                    error = Tr("Save sync failed.");
+                mainApp->CreateShowDialog("inst.remote.save_sync.title"_lang, Tr(error), {"common.ok"_lang}, true);
                 return true;
             }
 
@@ -2952,13 +2948,13 @@ namespace inst::ui {
         std::vector<std::string> options;
         std::vector<int> actions;
         if (it->localAvailable) {
-            options.push_back("Upload to server");
+            options.push_back(Tr("Upload to server"));
             actions.push_back(1);
         }
         if (it->remoteAvailable) {
-            options.push_back("Download to console");
+            options.push_back(Tr("Download to console"));
             actions.push_back(2);
-            options.push_back("Delete from server");
+            options.push_back(Tr("Delete from server"));
             actions.push_back(3);
         }
         if (actions.empty()) {
@@ -2974,7 +2970,7 @@ namespace inst::ui {
         std::string uploadNote;
         const inst::save_sync::SaveSyncRemoteVersion* selectedRemoteVersion = nullptr;
         if (actions[choice] == 1) {
-            uploadNote = inst::util::softwareKeyboard("Save note (optional)", "", 120);
+            uploadNote = inst::util::softwareKeyboard(Tr("Save note (optional)"), "", 120);
         } else if (actions[choice] == 2 || actions[choice] == 3) {
             std::vector<const inst::save_sync::SaveSyncRemoteVersion*> availableVersions;
             availableVersions.reserve(it->remoteVersions.size());
@@ -2994,7 +2990,7 @@ namespace inst::ui {
             const int overwriteChoice = mainApp->CreateShowDialog(
                 "inst.remote.save_sync.title"_lang,
                 "inst.remote.save_sync.dialog.replace_local_prompt"_lang +
-                    (it->deviceSave ? "\nThis device save is shared by all users on this console." : ""),
+                    (it->deviceSave ? "\n" + Tr("This device save is shared by all users on this console.") : ""),
                 {"common.yes"_lang, "common.no"_lang},
                 false);
             if (overwriteChoice != 0)
@@ -3003,11 +2999,11 @@ namespace inst::ui {
         if (actions[choice] == 3) {
             std::string saveIdText = selectedRemoteVersion && !selectedRemoteVersion->saveId.empty()
                 ? selectedRemoteVersion->saveId
-                : "latest";
+                : Tr("latest");
             const int confirmDelete = mainApp->CreateShowDialog(
                 "inst.remote.save_sync.title"_lang,
                 "inst.remote.save_sync.dialog.delete_fmt"_lang + "\nID: " + inst::util::shortenString(saveIdText, 52, false),
-                {"Delete", "common.cancel"_lang},
+                {Tr("Delete"), "common.cancel"_lang},
                 false);
             if (confirmDelete != 0)
                 return;
@@ -3042,8 +3038,8 @@ namespace inst::ui {
 
         if (!ok) {
             if (error.empty())
-                error = "Save sync failed.";
-            mainApp->CreateShowDialog("inst.remote.save_sync.title"_lang, error, {"common.ok"_lang}, true);
+                error = Tr("Save sync failed.");
+            mainApp->CreateShowDialog("inst.remote.save_sync.title"_lang, Tr(error), {"common.ok"_lang}, true);
             return;
         }
 
@@ -3582,17 +3578,17 @@ namespace inst::ui {
         if (!this->remoteSections.empty() && this->selectedSectionIndex >= 0 && this->selectedSectionIndex < static_cast<int>(this->remoteSections.size()) && this->visibleItems.empty()) {
             const auto &section = this->remoteSections[this->selectedSectionIndex];
             if (section.id == "updates" || section.id == "dlc") {
-                this->emptySectionText->SetText(section.id == "updates" ? "No updates available." : "No DLC available.");
+                this->emptySectionText->SetText(section.id == "updates" ? Tr("No updates available.") : Tr("No DLC available."));
                 CenterTextX(this->emptySectionText);
                 this->emptySectionText->SetY(350);
                 this->emptySectionText->SetVisible(true);
             } else if (section.id == "saves" || section.id == "save") {
-                this->emptySectionText->SetText("No saves available.");
+                this->emptySectionText->SetText(Tr("No saves available."));
                 CenterTextX(this->emptySectionText);
                 this->emptySectionText->SetY(350);
                 this->emptySectionText->SetVisible(true);
             } else if (section.id == "cheats") {
-                this->emptySectionText->SetText("No cheats available from this AeroFoil server.");
+                this->emptySectionText->SetText(Tr("No cheats available from this AeroFoil server."));
                 CenterTextX(this->emptySectionText);
                 this->emptySectionText->SetY(350);
                 this->emptySectionText->SetVisible(true);
@@ -4094,7 +4090,7 @@ namespace inst::ui {
         this->infoImage->SetX((1280 - this->infoImage->GetWidth()) / 2);
         this->infoImage->SetY(86);
         this->setLoadingProgress(0, false);
-        this->setLoadingProgressStage("Preparing Remote...");
+        this->setLoadingProgressStage(Tr("Preparing Remote..."));
         this->setLoadingProgress(-1, true);
         mainApp->LoadLayout(mainApp->remoteinstPage);
         mainApp->CallForRender();
@@ -4129,10 +4125,10 @@ namespace inst::ui {
             } else {
                 std::atomic<bool> resolved{false};
                 std::string selected, resolveError;
-                this->setLoadingProgressStage("Choosing Remote connection...");
+                this->setLoadingProgressStage(Tr("Choosing Remote connection..."));
                 std::thread resolver([&]() {
                     try { selected = inst::remote::ResolveEndpoint(profile); }
-                    catch (...) { resolveError = "Unable to choose a Remote connection."; }
+                    catch (...) { resolveError = Tr("Unable to choose a Remote connection."); }
                     resolved.store(true, std::memory_order_release);
                 });
                 while (!resolved.load(std::memory_order_acquire)) {
@@ -4142,7 +4138,7 @@ namespace inst::ui {
                 }
                 resolver.join();
                 if (!resolveError.empty() || selected.empty()) {
-                    mainApp->CreateShowDialog("Remote connection", resolveError.empty() ? "No URL configured for this connection preference." : resolveError,
+                    mainApp->CreateShowDialog(Tr("Remote connection"), resolveError.empty() ? Tr("No URL configured for this connection preference.") : resolveError,
                         {"common.ok"_lang}, true);
                     mainApp->LoadLayout(mainApp->mainPage);
                     return;
@@ -4161,9 +4157,9 @@ namespace inst::ui {
         std::string error;
         bool usedLegacyFallback = false;
         int loadingPercent = 5;
-        auto updateLoadingProgress = [&](int percent, const char* stage = nullptr, bool forceRender = false) {
-            const bool stageChanged = stage != nullptr && this->loadingStageLabel != stage;
-            if (stage != nullptr)
+        auto updateLoadingProgress = [&](int percent, const std::string& stage = {}, bool forceRender = false) {
+            const bool stageChanged = !stage.empty() && this->loadingStageLabel != stage;
+            if (!stage.empty())
                 this->setLoadingProgressStage(stage);
             if (percent > 100)
                 percent = 100;
@@ -4175,7 +4171,7 @@ namespace inst::ui {
             this->setLoadingProgress(-1, true);
             mainApp->CallForRender();
         };
-        this->setLoadingProgressStage("Fetching Remote list...");
+        this->setLoadingProgressStage(Tr("Fetching Remote list..."));
         this->setLoadingProgress(-1, true);
         mainApp->CallForRender();
 
@@ -4187,7 +4183,7 @@ namespace inst::ui {
             && (!this->catalogCacheUsedLegacyFallback || inst::config::remoteLegacyMode);
 
         if (canUseCatalogCache) {
-            updateLoadingProgress(89, "Using cached catalog...", true);
+            updateLoadingProgress(89, Tr("Using cached catalog..."), true);
             this->remoteSections = this->catalogCacheSections;
             usedLegacyFallback = this->catalogCacheUsedLegacyFallback;
         } else {
@@ -4222,8 +4218,8 @@ namespace inst::ui {
                 const int requestPercent = total > 0 && downloaded < total
                     ? static_cast<int>(std::min(1.0, static_cast<double>(downloaded) / total) * 100.0)
                     : -1;
-                const char* stage = total > 0 && downloaded >= total
-                    ? "Preparing catalog..." : "Fetching Remote list...";
+                const std::string stage = total > 0 && downloaded >= total
+                    ? Tr("Preparing catalog...") : Tr("Fetching Remote list...");
                 this->setLoadingProgressStage(stage);
                 if (this->loadingIndeterminate != (requestPercent < 0)
                     || (requestPercent >= 0 && requestPercent != this->loadingPercent))
@@ -4247,7 +4243,7 @@ namespace inst::ui {
                 this->catalogCacheSections = this->remoteSections;
             }
         }
-        updateLoadingProgress(90, "Preparing Remote library...");
+        updateLoadingProgress(90, Tr("Preparing Remote library..."));
         this->saveSyncEnabled = !usedLegacyFallback && !inst::config::remoteLegacyMode;
         RemoteDlcTrace("FetchRemoteSections done sections=%llu errorLen=%llu", static_cast<unsigned long long>(this->remoteSections.size()), static_cast<unsigned long long>(error.size()));
         RemoteDlcTrace(
@@ -4264,7 +4260,7 @@ namespace inst::ui {
             else if (std::filesystem::exists(inst::config::appDir + "/bark.wav"))
                 audioPath = inst::config::appDir + "/bark.wav";
             std::thread errorSound(inst::util::playAudio, audioPath);
-            mainApp->CreateShowDialog("inst.remote.failed"_lang, error, {"common.ok"_lang}, true);
+            mainApp->CreateShowDialog("inst.remote.failed"_lang, Tr(error), {"common.ok"_lang}, true);
             errorSound.join();
             mainApp->LoadLayout(mainApp->mainPage);
             return;
@@ -4275,7 +4271,7 @@ namespace inst::ui {
             mainApp->LoadLayout(mainApp->mainPage);
             return;
         }
-        updateLoadingProgress(91, "Scanning Remote sections...");
+        updateLoadingProgress(91, Tr("Scanning Remote sections..."));
 
         for (std::size_t i = 0; i < this->remoteSections.size(); i++) {
             auto& section = this->remoteSections[i];
@@ -4295,7 +4291,7 @@ namespace inst::ui {
             }
         }
         RemoteDlcTrace("native sections updates=%d dlc=%d", this->nativeUpdatesSectionPresent ? 1 : 0, this->nativeDlcSectionPresent ? 1 : 0);
-        updateLoadingProgress(95, "Preparing sections...");
+        updateLoadingProgress(95, Tr("Preparing sections..."));
 
         if ((this->nativeUpdatesSectionPresent || this->nativeDlcSectionPresent) && !this->remoteSections.empty()) {
             auto normalizeSectionId = [](std::string value) {
@@ -4357,31 +4353,31 @@ namespace inst::ui {
                 if (this->nativeUpdatesSectionPresent)
                     augmentSectionFromAll(updatesIndex, IsUpdateItem);
                 if (this->nativeUpdatesSectionPresent)
-                    updateLoadingProgress(96, "Preparing updates section...");
+                    updateLoadingProgress(96, Tr("Preparing updates section..."));
                 if (this->nativeDlcSectionPresent)
                     augmentSectionFromAll(dlcIndex, IsDlcItem);
                 if (this->nativeDlcSectionPresent)
-                    updateLoadingProgress(97, "Preparing DLC section...");
+                    updateLoadingProgress(97, Tr("Preparing DLC section..."));
             } else {
                 RemoteDlcTrace("augment skipped: no all section present");
-                updateLoadingProgress(97, "Preparing sections...");
+                updateLoadingProgress(97, Tr("Preparing sections..."));
             }
         }
 
-        updateLoadingProgress(98, "Preparing installed section...");
+        updateLoadingProgress(98, Tr("Preparing installed section..."));
         this->ensureInstalledSectionPlaceholder();
         RemoteDlcTrace("after ensureInstalledSectionPlaceholder sections=%llu", static_cast<unsigned long long>(this->remoteSections.size()));
-        updateLoadingProgress(99, "Preparing owned sections...");
+        updateLoadingProgress(99, Tr("Preparing owned sections..."));
         this->buildLegacyOwnedSections();
         RemoteDlcTrace("after buildLegacyOwnedSections sections=%llu", static_cast<unsigned long long>(this->remoteSections.size()));
-        updateLoadingProgress(99, "Checking available updates...");
+        updateLoadingProgress(99, Tr("Checking available updates..."));
         this->cacheAvailableUpdates();
         RemoteDlcTrace("after cacheAvailableUpdates availableUpdates=%llu", static_cast<unsigned long long>(this->availableUpdates.size()));
-        updateLoadingProgress(99, "Filtering sections...");
+        updateLoadingProgress(99, Tr("Filtering sections..."));
         this->filterOwnedSections();
-        updateLoadingProgress(99, "Sorting titles...");
+        updateLoadingProgress(99, Tr("Sorting titles..."));
         this->applyAllSectionSort();
-        updateLoadingProgress(99, "Preparing save sync...");
+        updateLoadingProgress(99, Tr("Preparing save sync..."));
         if (this->saveSyncEnabled) {
             const bool hasSaveSection = std::any_of(this->remoteSections.begin(), this->remoteSections.end(), [](const auto& section) {
                 return section.id == "saves" || section.id == "save";
@@ -4393,8 +4389,8 @@ namespace inst::ui {
                 this->remoteSections.push_back(std::move(saveSection));
             }
         }
-        updateLoadingProgress(99, "Finalizing Remote...");
-        this->setLoadingProgressStage("Remote ready");
+        updateLoadingProgress(99, Tr("Finalizing Remote..."));
+        this->setLoadingProgressStage(Tr("Remote ready"));
         this->setLoadingProgress(100, true);
         mainApp->CallForRender();
 
@@ -4474,7 +4470,7 @@ namespace inst::ui {
         for (auto& image : this->gridImages) image->SetVisible(false);
         for (auto& highlight : this->remoteGridSelectHighlights) highlight->SetVisible(false);
         for (auto& icon : this->remoteGridSelectIcons) icon->SetVisible(false);
-        this->setLoadingProgressStage("Installation complete. Updating your library...");
+        this->setLoadingProgressStage(Tr("Installation complete. Updating your library..."));
         this->setLoadingProgress(-1, true);
         mainApp->LoadLayout(mainApp->remoteinstPage);
         this->renderLibraryRefresh(true);
@@ -4487,7 +4483,7 @@ namespace inst::ui {
         }
 
         this->showLibraryRefresh();
-        this->setLoadingProgressStage("Checking installed games, updates and DLC...");
+        this->setLoadingProgressStage(Tr("Checking installed games, updates and DLC..."));
         this->renderLibraryRefresh(true);
 
         const bool wasGridMode = this->remoteGridMode;
@@ -4526,10 +4522,10 @@ namespace inst::ui {
             refreshDone.store(true, std::memory_order_release);
         }
 
-        static const char* stages[] = {
-            "Checking installed games, updates and DLC...",
-            "Updating available updates and DLC...",
-            "Sorting your library..."
+        const std::string stages[] = {
+            Tr("Checking installed games, updates and DLC..."),
+            Tr("Updating available updates and DLC..."),
+            Tr("Sorting your library...")
         };
         int displayedStage = 0;
         const u64 frameTicks = armGetSystemTickFreq() / 60;
@@ -4555,7 +4551,7 @@ namespace inst::ui {
             this->refreshingLibrary = false;
             this->suppressBottomHints = false;
             mainApp->LoadLayout(mainApp->mainPage);
-            mainApp->CreateShowDialog("Library refresh", "Could not refresh the library. Reopen Remote to try again.", {"common.ok"_lang}, true);
+            mainApp->CreateShowDialog(Tr("Library refresh"), Tr("Could not refresh the library. Reopen Remote to try again."), {"common.ok"_lang}, true);
             return;
         }
 
@@ -4579,7 +4575,7 @@ namespace inst::ui {
         this->gridPage = -1;
         this->selectedItems.clear();
         this->previewKey.clear();
-        this->setLoadingProgressStage("Preparing your title list...");
+        this->setLoadingProgressStage(Tr("Preparing your title list..."));
         this->renderLibraryRefresh(true);
         this->updateSectionText();
         this->drawMenuItems(false);
@@ -4899,10 +4895,10 @@ namespace inst::ui {
             }
             if (installable && (pressed & HidNpadButton_X)) {
                 Down &= ~HidNpadButton_X;
-                std::vector<std::string> options = {"Select all / none", "Refresh", "common.close"_lang};
+                std::vector<std::string> options = {Tr("Select all / none"), Tr("Refresh"), "common.close"_lang};
                 // Keep the source of a running installation as it is.
                 if (this->queueAddMode) options.erase(options.begin() + 1);
-                const int answer = mainApp->CreateShowDialog("More", "", options, true);
+                const int answer = mainApp->CreateShowDialog(Tr("More"), "", options, true);
                 if (answer == 0) Down |= HidNpadButton_Y;
                 else if (answer == 1 && !this->queueAddMode) Down |= HidNpadButton_X;
                 else return;
@@ -5466,9 +5462,9 @@ namespace inst::ui {
             return;
         const auto& item = this->visibleItems[selectedIndex];
 
-        const char* typeLabel = "Base";
+        std::string typeLabel = Tr("Game");
         if (item.appType == NcmContentMetaType_Patch)
-            typeLabel = "Update";
+            typeLabel = Tr("Update");
         else if (item.appType == NcmContentMetaType_AddOnContent)
             typeLabel = "DLC";
 
@@ -5491,13 +5487,13 @@ namespace inst::ui {
             inst::offline::TitleMetadata meta;
             if (inst::offline::TryGetMetadata(baseTitleId, meta)) {
                 if (!meta.publisher.empty())
-                    body += "\nPublisher: " + meta.publisher;
+                    body += "\n" + Tr("Publisher: {0}", {meta.publisher});
                 if (meta.hasReleaseDate)
-                    body += "\nRelease: " + FormatReleaseDate(meta.releaseDate);
+                    body += "\n" + Tr("Released: {0}", {FormatReleaseDate(meta.releaseDate)});
                 if (meta.hasSize)
-                    body += "\nSize: " + FormatSizeText(meta.size);
+                    body += "\n" + Tr("Size: {0}", {FormatSizeText(meta.size)});
                 if (meta.hasIsDemo)
-                    body += "\nDemo: " + std::string(meta.isDemo ? "Yes" : "No");
+                    body += "\n" + Tr("Demo: {0}", {meta.isDemo ? Tr("Yes") : Tr("No")});
             }
         }
 
@@ -5508,40 +5504,40 @@ namespace inst::ui {
     {
         std::string error;
         const auto locals = inst::cheats::List(item.cheatTitleId, error);
-        if (!error.empty()) { mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true); return; }
+        if (!error.empty()) { mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true); return; }
         std::vector<std::string> choices;
         for (const auto& local : locals) choices.push_back(local.buildId);
-        choices.push_back("Create or edit build ID...");
-        const int selected = mainApp->CreateShowDialog(item.name, "Local Atmosphere cheats for " + item.cheatTitleId, choices, false);
+        choices.push_back(Tr("Create or edit build ID..."));
+        const int selected = mainApp->CreateShowDialog(item.name, Tr("Local Atmosphere cheats for {0}", {item.cheatTitleId}), choices, false);
         if (selected < 0) return;
-        std::string buildId = selected < (int)locals.size() ? locals[selected].buildId : inst::util::softwareKeyboard("Build ID (uppercase hex)", item.cheatBuildId, 64);
-        if (!inst::cheats::IsValidBuildId(buildId)) { mainApp->CreateShowDialog("Cheats", "Build ID must be uppercase hexadecimal.", {"common.ok"_lang}, true); return; }
+        std::string buildId = selected < (int)locals.size() ? locals[selected].buildId : inst::util::softwareKeyboard(Tr("Build ID (uppercase hex)"), item.cheatBuildId, 64);
+        if (!inst::cheats::IsValidBuildId(buildId)) { mainApp->CreateShowDialog(Tr("Cheats"), Tr("Build ID must be uppercase hexadecimal."), {"common.ok"_lang}, true); return; }
         std::string text;
         inst::cheats::Read(item.cheatTitleId, buildId, text, error); // A new file intentionally starts empty.
         const bool canAttemptAdminUpload = !inst::config::remoteUser.empty() || !inst::config::remotePass.empty();
-        std::vector<std::string> localActions = {"View", "Edit", "Delete"};
+        std::vector<std::string> localActions = {Tr("View"), Tr("Edit"), Tr("Delete")};
         if (canAttemptAdminUpload)
-            localActions.push_back("Upload to AeroFoil");
+            localActions.push_back(Tr("Upload to AeroFoil"));
         localActions.push_back("common.cancel"_lang);
-        const int action = mainApp->CreateShowDialog("Local cheat " + buildId, "View, edit, delete, or upload this Atmosphere cheat.", localActions, false);
-        if (action == 0) { mainApp->CreateShowDialog("Cheat text", text.empty() ? "(empty)" : text, {"common.ok"_lang}, true); return; }
+        const int action = mainApp->CreateShowDialog(Tr("Local cheat {0}", {buildId}), Tr("View, edit, delete, or upload this Atmosphere cheat."), localActions, false);
+        if (action == 0) { mainApp->CreateShowDialog(Tr("Cheat text"), text.empty() ? Tr("(empty)") : text, {"common.ok"_lang}, true); return; }
         if (action == 1) {
-            const std::string edited = inst::util::softwareKeyboard("Cheat text (UTF-8)", text, 8192);
-            if (!inst::cheats::WriteAtomically(item.cheatTitleId, buildId, edited, error)) mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true);
-            else mainApp->CreateShowDialog("Cheats", "Local cheat saved.", {"common.ok"_lang}, true);
+            const std::string edited = inst::util::softwareKeyboard(Tr("Cheat text (UTF-8)"), text, 8192);
+            if (!inst::cheats::WriteAtomically(item.cheatTitleId, buildId, edited, error)) mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true);
+            else mainApp->CreateShowDialog(Tr("Cheats"), Tr("Local cheat saved."), {"common.ok"_lang}, true);
             return;
         }
         if (action == 2) {
-            if (mainApp->CreateShowDialog("Delete cheat?", buildId + ".txt will be removed from Atmosphere.", {"common.yes"_lang, "common.no"_lang}, false) == 0) {
-                if (!inst::cheats::Remove(item.cheatTitleId, buildId, error)) mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true);
-                else mainApp->CreateShowDialog("Cheats", "Local cheat deleted.", {"common.ok"_lang}, true);
+            if (mainApp->CreateShowDialog(Tr("Delete cheat?"), Tr("{0}.txt will be removed from Atmosphere.", {buildId}), {"common.yes"_lang, "common.no"_lang}, false) == 0) {
+                if (!inst::cheats::Remove(item.cheatTitleId, buildId, error)) mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true);
+                else mainApp->CreateShowDialog(Tr("Cheats"), Tr("Local cheat deleted."), {"common.ok"_lang}, true);
             }
             return;
         }
         if (canAttemptAdminUpload && action == 3) {
-            const std::string note = inst::util::softwareKeyboard("Server note (optional)", item.cheatNote, 120);
-            if (!remoteInstStuff::UploadCheatText(this->activeRemoteUrl, inst::config::remoteUser, inst::config::remotePass, item.cheatTitleId, buildId, note, text, error)) mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true);
-            else mainApp->CreateShowDialog("Cheats", "Cheat uploaded to AeroFoil.", {"common.ok"_lang}, true);
+            const std::string note = inst::util::softwareKeyboard(Tr("Server note (optional)"), item.cheatNote, 120);
+            if (!remoteInstStuff::UploadCheatText(this->activeRemoteUrl, inst::config::remoteUser, inst::config::remotePass, item.cheatTitleId, buildId, note, text, error)) mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true);
+            else mainApp->CreateShowDialog(Tr("Cheats"), Tr("Cheat uploaded to AeroFoil."), {"common.ok"_lang}, true);
         }
     }
 
@@ -5582,8 +5578,8 @@ namespace inst::ui {
                     allCheats.push_back(candidate);
             }
         }
-        if (allCheats.empty()) { mainApp->CreateShowDialog("Cheats", "No valid cheats are available from this Remote.", {"common.ok"_lang}, true); return; }
-        if (mainApp->CreateShowDialog("Install all cheats?", "Install " + std::to_string(allCheats.size()) + " available cheat file(s) for all titles?", {"common.yes"_lang, "common.no"_lang}, false) != 0)
+        if (allCheats.empty()) { mainApp->CreateShowDialog(Tr("Cheats"), Tr("No valid cheats are available from this Remote."), {"common.ok"_lang}, true); return; }
+        if (mainApp->CreateShowDialog(Tr("Install all cheats?"), Tr("Install {0} available cheat file(s) for all titles?", {std::to_string(allCheats.size())}), {"common.yes"_lang, "common.no"_lang}, false) != 0)
             return;
 
         this->showCheatInstallProgress();
@@ -5592,7 +5588,7 @@ namespace inst::ui {
         for (std::size_t index = 0; index < allCheats.size(); ++index) {
             const auto& candidate = allCheats[index];
             const bool replacing = inst::cheats::IsInstalled(candidate.cheatTitleId, candidate.cheatBuildId);
-            this->setLoadingProgressStage(std::string(replacing ? "Replacing" : "Installing") + " cheat " + std::to_string(index + 1) + "/" + std::to_string(allCheats.size()) + ": " + candidate.name);
+            this->setLoadingProgressStage(Tr(replacing ? "Replacing cheat {0}/{1}: {2}" : "Installing cheat {0}/{1}: {2}", {std::to_string(index + 1), std::to_string(allCheats.size()), candidate.name}));
             this->setLoadingProgress(static_cast<int>((index * 100) / allCheats.size()), true);
             mainApp->CallForRender();
 
@@ -5604,12 +5600,12 @@ namespace inst::ui {
                 firstError = installError;
             }
         }
-        this->setLoadingProgressStage("Cheat installation complete.");
+        this->setLoadingProgressStage(Tr("Cheat installation complete."));
         this->setLoadingProgress(100, true);
         mainApp->CallForRender();
-        std::string result = "Installed " + std::to_string(installedCount) + " of " + std::to_string(allCheats.size()) + " available cheat file(s).";
-        if (!firstError.empty()) result += "\nFirst failure: " + firstError;
-        mainApp->CreateShowDialog("Cheats", result, {"common.ok"_lang}, true);
+        std::string result = Tr("Installed {0} of {1} available cheat file(s).", {std::to_string(installedCount), std::to_string(allCheats.size())});
+        if (!firstError.empty()) result += "\n" + Tr("First failure: {0}", {Tr(firstError)});
+        mainApp->CreateShowDialog(Tr("Cheats"), result, {"common.ok"_lang}, true);
         this->cheatInstallProgressVisible = false;
         this->setLoadingProgress(0, false);
         this->drawMenuItems(false);
@@ -5619,28 +5615,28 @@ namespace inst::ui {
     {
         if (selectedIndex < 0 || selectedIndex >= (int)this->visibleItems.size()) return;
         const auto& item = this->visibleItems[selectedIndex];
-        if (!item.isCheat) { mainApp->CreateShowDialog("Cheats", "This server returned an invalid cheat entry.", {"common.ok"_lang}, true); return; }
+        if (!item.isCheat) { mainApp->CreateShowDialog(Tr("Cheats"), Tr("This server returned an invalid cheat entry."), {"common.ok"_lang}, true); return; }
         const bool installed = inst::cheats::IsInstalled(item.cheatTitleId, item.cheatBuildId);
-        std::string details = "Title ID: " + item.cheatTitleId + "\nBuild ID: " + item.cheatBuildId + "\nInstalled: " + (installed ? "Yes" : "No");
-        if (!item.cheatNote.empty()) details += "\nNote: " + item.cheatNote;
-        const int action = mainApp->CreateShowDialog(item.name, details, {"Download / install", "Manage local cheats", "common.cancel"_lang}, false);
+        std::string details = "Title ID: " + item.cheatTitleId + "\nBuild ID: " + item.cheatBuildId + "\n" + Tr("Installed: {0}", {installed ? Tr("Yes") : Tr("No")});
+        if (!item.cheatNote.empty()) details += "\n" + Tr("Note: {0}", {item.cheatNote});
+        const int action = mainApp->CreateShowDialog(item.name, details, {Tr("Download / install"), Tr("Manage local cheats"), "common.cancel"_lang}, false);
         if (action == 1) { this->manageLocalCheats(item); return; }
         if (action != 0) return;
         const bool replacing = inst::cheats::IsInstalled(item.cheatTitleId, item.cheatBuildId);
         this->showCheatInstallProgress();
-        this->setLoadingProgressStage(std::string(replacing ? "Replacing" : "Installing") + " cheat: " + item.name);
+        this->setLoadingProgressStage(Tr(replacing ? "Replacing cheat: {0}" : "Installing cheat: {0}", {item.name}));
         this->setLoadingProgress(0, true);
         mainApp->CallForRender();
         std::string text, error;
-        if (!remoteInstStuff::DownloadCheatText(item, inst::config::remoteUser, inst::config::remotePass, text, error)) { this->cheatInstallProgressVisible = false; this->setLoadingProgress(0, false); mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true); this->drawMenuItems(false); return; }
-        this->setLoadingProgressStage(std::string(replacing ? "Replacing" : "Writing") + " cheat: " + item.name);
+        if (!remoteInstStuff::DownloadCheatText(item, inst::config::remoteUser, inst::config::remotePass, text, error)) { this->cheatInstallProgressVisible = false; this->setLoadingProgress(0, false); mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true); this->drawMenuItems(false); return; }
+        this->setLoadingProgressStage(Tr(replacing ? "Replacing cheat: {0}" : "Installing cheat: {0}", {item.name}));
         this->setLoadingProgress(75, true);
         mainApp->CallForRender();
-        if (!inst::cheats::WriteAtomically(item.cheatTitleId, item.cheatBuildId, text, error)) { this->cheatInstallProgressVisible = false; this->setLoadingProgress(0, false); mainApp->CreateShowDialog("Cheats", error, {"common.ok"_lang}, true); this->drawMenuItems(false); return; }
-        this->setLoadingProgressStage("Cheat installation complete.");
+        if (!inst::cheats::WriteAtomically(item.cheatTitleId, item.cheatBuildId, text, error)) { this->cheatInstallProgressVisible = false; this->setLoadingProgress(0, false); mainApp->CreateShowDialog(Tr("Cheats"), Tr(error), {"common.ok"_lang}, true); this->drawMenuItems(false); return; }
+        this->setLoadingProgressStage(Tr("Cheat installation complete."));
         this->setLoadingProgress(100, true);
         mainApp->CallForRender();
-        mainApp->CreateShowDialog("Cheats", "Installed to atmosphere/contents/" + item.cheatTitleId + "/cheats/" + item.cheatBuildId + ".txt", {"common.ok"_lang}, true);
+        mainApp->CreateShowDialog(Tr("Cheats"), Tr("Installed to {0}", {"atmosphere/contents/" + item.cheatTitleId + "/cheats/" + item.cheatBuildId + ".txt"}), {"common.ok"_lang}, true);
         this->cheatInstallProgressVisible = false;
         this->setLoadingProgress(0, false);
         this->drawMenuItems(false);
@@ -5657,7 +5653,7 @@ namespace inst::ui {
             return false;
 
         const auto& item = this->visibleItems[selectedIndex];
-        outTitle = item.name.empty() ? "Description" : inst::util::shortenString(item.name, 96, true);
+        outTitle = item.name.empty() ? Tr("Description") : inst::util::shortenString(item.name, 96, true);
         outDescription.clear();
 
         std::uint64_t baseTitleId = 0;
@@ -5673,7 +5669,7 @@ namespace inst::ui {
 
         outDescription = NormalizeDescriptionWhitespace(outDescription);
         if (outDescription.empty())
-            outDescription = "No description available for this title.";
+            outDescription = Tr("No description available for this title.");
         return true;
     }
 
@@ -5779,7 +5775,7 @@ namespace inst::ui {
                 }
                 if (canceled()) continue;
                 result.description = std::move(info.description);
-                if (info.screenshots.empty()) result.status = "No screenshots available for this title.";
+                if (info.screenshots.empty()) result.status = Tr("No screenshots available for this title.");
                 result.paths.resize(info.screenshots.size());
                 result.failed.resize(info.screenshots.size(), false);
                 publish();
@@ -5815,7 +5811,7 @@ namespace inst::ui {
                     publish();
                 }
             } catch (...) {
-                result.status = "Unable to load screenshots. Close the description and try again.";
+                result.status = Tr("Unable to load screenshots. Close the description and try again.");
                 for (std::size_t i = 0; i < result.failed.size(); ++i)
                     if (i >= result.paths.size() || result.paths[i].empty()) result.failed[i] = true;
                 if (result.paths.size() != result.failed.size()) result.paths.clear();
@@ -5856,11 +5852,11 @@ namespace inst::ui {
         this->descriptionScreenshotStatus->SetY(visible ? 548 : 580);
         this->descriptionScreenshotImage->SetVisible(false);
         if (!visible) {
-            this->descriptionScreenshotStatus->SetText(ClipBrowseText(this->descriptionMediaStatus, 18, 1188));
+            this->descriptionScreenshotStatus->SetText(ClipBrowseText(Tr(this->descriptionMediaStatus), 18, 1188));
             return;
         }
         if (this->descriptionMediaPending) {
-            this->descriptionScreenshotStatus->SetText("Loading screenshots...");
+            this->descriptionScreenshotStatus->SetText(Tr("Loading screenshots..."));
             return;
         }
         const auto index = static_cast<std::size_t>(this->descriptionScreenshotIndex);
@@ -5874,8 +5870,8 @@ namespace inst::ui {
             ready = this->descriptionScreenshotImage->IsImageValid();
         }
         this->descriptionScreenshotImage->SetVisible(ready);
-        std::string status = "Screenshot " + std::to_string(index + 1) + " of " + std::to_string(this->descriptionScreenshotPaths.size());
-        if (!ready) status += this->descriptionScreenshotFailed[index] || !path.empty() ? "    Unavailable; reopen to retry" : "    Loading...";
+        std::string status = Tr("Screenshot {0} of {1}", {std::to_string(index + 1), std::to_string(this->descriptionScreenshotPaths.size())});
+        if (!ready) status += "    " + (this->descriptionScreenshotFailed[index] || !path.empty() ? Tr("Unavailable; reopen to retry") : Tr("Loading..."));
         this->descriptionScreenshotStatus->SetText(status);
     }
 
@@ -5915,7 +5911,7 @@ namespace inst::ui {
             if (next == std::string::npos) remaining.clear();
             else remaining.erase(0, next);
         }
-        if (this->descriptionOverlayLines.empty()) this->descriptionOverlayLines.push_back("No description available for this title.");
+        if (this->descriptionOverlayLines.empty()) this->descriptionOverlayLines.push_back(Tr("No description available for this title."));
         this->descriptionOverlayOffset = std::min(this->descriptionOverlayOffset,
             std::max(0, static_cast<int>(this->descriptionOverlayLines.size()) - this->descriptionOverlayVisibleLines));
         this->refreshDescriptionScreenshot();
@@ -5975,8 +5971,8 @@ namespace inst::ui {
         if (lineCount <= 0) {
             this->descriptionOverlayBodyText->SetText("");
             this->descriptionOverlayHintText->SetVisible(false);
-            this->butText->SetText(" Close");
-            this->bottomHintSegments = BuildBottomHintSegments(" Close", this->butText->GetX(), 18);
+            this->butText->SetText(Tr(" Close"));
+            this->bottomHintSegments = BuildBottomHintSegments(Tr(" Close"), this->butText->GetX(), 18);
             return;
         }
 
@@ -6000,11 +5996,11 @@ namespace inst::ui {
         const bool canScroll = lineCount > this->descriptionOverlayVisibleLines;
         this->descriptionOverlayHintText->SetVisible(canScroll);
         if (canScroll)
-            this->descriptionOverlayHintText->SetText("Description · Lines " + std::to_string(start + 1) + "–" + std::to_string(end) + " of " + std::to_string(lineCount));
-        std::string hints = " Close";
-        if (canScroll) hints += "    ↑/↓ Scroll description";
+            this->descriptionOverlayHintText->SetText(Tr("Description · Lines {0} of {1}", {std::to_string(start + 1) + "–" + std::to_string(end), std::to_string(lineCount)}));
+        std::string hints = Tr(" Close");
+        if (canScroll) hints += "    ↑/↓ " + Tr("Scroll description");
         if (this->descriptionScreenshotPaths.size() > 1)
-            hints += "     Previous screenshot     Next screenshot";
+            hints += Tr("     Previous screenshot     Next screenshot");
         this->butText->SetFontSize(18);
         this->butText->SetText(hints);
         this->secondaryHintText->SetVisible(false);
@@ -6049,7 +6045,7 @@ namespace inst::ui {
 
         description = NormalizeDescriptionWhitespace(description);
         if (description.empty())
-            description = "No description available for this title.";
+            description = Tr("No description available for this title.");
 
         const std::string wrapped = WrapDescriptionText(description, 118, 5);
         std::string title = inst::util::shortenString(item.name, 92, true);
@@ -6068,7 +6064,7 @@ namespace inst::ui {
         }
         std::string full = text;
         if (!this->saveVersionSelectorVisible && !this->descriptionOverlayVisible)
-            full += "     Details";
+            full += Tr("     Details");
         std::string first, second;
         std::size_t start = 0;
         bool secondLine = false;

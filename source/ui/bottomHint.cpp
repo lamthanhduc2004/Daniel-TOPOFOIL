@@ -1,4 +1,5 @@
 #include "ui/bottomHint.hpp"
+#include "util/lang.hpp"
 #include <switch.h>
 
 namespace inst::ui {
@@ -133,7 +134,7 @@ namespace inst::ui {
             else if (button != HidNpadButton_Y && button != HidNpadButton_X) rest += "    " + segment;
         }
         if (select.empty() || install.empty()) return hints;
-        return "\uE0E0" + (onFolder ? " Open" : install) + "    \uE0E3" + select + (search.empty() ? "" : "    \uE0EF" + search) + "    \uE0E2 More" + rest;
+        return "\uE0E0" + (onFolder ? " " + Tr("Open") : install) + "    \uE0E3" + select + (search.empty() ? "" : "    \uE0EF" + search) + "    \uE0E2 " + Tr("More") + rest;
     }
 
     std::uint64_t FindBottomHintButton(const std::vector<BottomHintSegment>& segments, int touchX) {

@@ -81,8 +81,8 @@ namespace tin::install
         if (std::filesystem::exists(inst::config::appDir + "/bark.wav")) audioPath = inst::config::appDir + "/bark.wav";
         std::thread audioThread(inst::util::playAudio, audioPath);
         const int answer = inst::ui::mainApp->CreateShowDialog("inst.nca_verify.title"_lang,
-            "inst.nca_verify.desc"_lang + "\n\n\"Always install\" stops asking. It can be turned back on in Options.",
-            {"common.cancel"_lang, "Only this file", "Always install"}, false);
+            "inst.nca_verify.desc"_lang + "\n\n" + Tr("\"Always install\" stops asking. It can be turned back on in Options."),
+            {"common.cancel"_lang, Tr("Only this file"), Tr("Always install")}, false);
         audioThread.join();
         if (answer != 1 && answer != 2)
             THROW_FORMAT(("inst.nca_verify.error"_lang + tin::util::GetNcaIdString(ncaId)).c_str());

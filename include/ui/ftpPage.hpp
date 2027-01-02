@@ -73,6 +73,7 @@ namespace inst::ui {
                 std::vector<inst::ftp::Entry> entries;
                 inst::ftp::RandomAccessReport report;
                 std::vector<inst::ftp::LibraryFile> files; // Of a translation.
+                std::vector<std::string> texts; // What its text files say.
                 inst::ftp::Library library;
                 inst::ftp::Library previous; // Lets a scan skip unchanged folders.
                 std::size_t unreadableFolders = 0;

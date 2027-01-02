@@ -71,7 +71,7 @@ namespace ftpInstStuff {
         std::string WaitingText(const std::vector<inst::ftp::QueuedFile>& others)
         {
             const auto count = inst::ui::instPage::unfinishedQueueItems().size() + others.size();
-            return std::to_string(count) + (count == 1 ? " file has" : " files have") + " not been installed.";
+            return count == 1 ? Tr("1 file has not been installed.") : Tr("{0} files have not been installed.", {std::to_string(count)});
         }
 
         // True when the failed files were put back into the queue.
@@ -84,15 +84,15 @@ namespace ftpInstStuff {
             if (failed.size() == 1) {
                 text = inst::diag::BuildUserMessage(reasons.at(failed.front()));
             } else {
-                title = std::to_string(failed.size()) + " files could not be installed";
+                title = Tr("{0} files could not be installed", {std::to_string(failed.size())});
                 for (size_t i = 0; i < failed.size() && i < 5; i++)
-                    text += inst::util::shortenString(entries[failed[i]].name, 42, true) + ": " + reasons.at(failed[i]).category + "\n";
-                if (failed.size() > 5) text += "and " + std::to_string(failed.size() - 5) + " more\n";
-                text += "\nLog: " + inst::diag::GetInstallLogPath();
+                    text += inst::util::shortenString(entries[failed[i]].name, 42, true) + ": " + Tr(reasons.at(failed[i]).category) + "\n";
+                if (failed.size() > 5) text += Tr("and {0} more", {std::to_string(failed.size() - 5)}) + "\n";
+                text += "\n" + Tr("Log: {0}", {inst::diag::GetInstallLogPath()});
             }
-            if (installed != 0) text += "\n\nInstalled: " + std::to_string(installed);
+            if (installed != 0) text += "\n\n" + Tr("Installed: {0}", {std::to_string(installed)});
             inst::ui::instPage::wakeScreen();
-            const int answer = ShowResult("bark.wav", title, text, {"Try again", "Keep for later", "Remove"}, false);
+            const int answer = ShowResult("bark.wav", title, text, {Tr("Try again"), Tr("Keep for later"), Tr("Remove")}, false);
             if (answer != 0 && answer != 2) return false;
             std::vector<std::string> paths;
             for (const auto id : failed) paths.push_back(entries[id].key);
@@ -131,7 +131,7 @@ namespace ftpInstStuff {
                 currentName = inst::util::shortenString(entries[id].name, 42, true);
                 ShowCover(entries[id].iconTitleId);
                 inst::diag::NoteTransferReceived(currentName);
-                inst::ui::instPage::setTopInstInfoText("inst.info_page.top_info0"_lang + currentName + " from FTP");
+                inst::ui::instPage::setTopInstInfoText(Tr("Installing {0} from FTP", {currentName}));
                 inst::ui::instPage::setInstInfoText("inst.info_page.preparing"_lang);
                 inst::ui::instPage::setInstBarPerc(0);
                 inst::ui::instPage::clearProgressDetailText();
@@ -193,11 +193,11 @@ namespace ftpInstStuff {
                 if (!quiet) ShowResult("success.wav", completed.size() > 1 ? std::to_string(completed.size()) + "inst.info_page.desc0"_lang : installedName + "inst.info_page.desc1"_lang,
                     "inst.info_page.complete"_lang);
             } else if (!succeeded) {
-                inst::ui::instPage::setInstInfoText(failure.canceled ? "Installation canceled." : "inst.info_page.failed"_lang + currentName);
+                inst::ui::instPage::setInstInfoText(failure.canceled ? Tr("Installation canceled.") : "inst.info_page.failed"_lang + currentName);
                 inst::ui::instPage::setInstBarPerc(0);
                 if (failure.canceled) {
-                    const int answer = inst::ui::mainApp->CreateShowDialog("Canceled", inst::diag::BuildUserMessage(failure) + "\n" + WaitingText(others),
-                        {"Keep for later", "Clear queue"}, false);
+                    const int answer = inst::ui::mainApp->CreateShowDialog(Tr("Canceled"), inst::diag::BuildUserMessage(failure) + "\n" + WaitingText(others),
+                        {Tr("Keep for later"), Tr("Clear queue")}, false);
                     if (answer == 1) inst::ftp::SaveQueue({});
                 }
                 else

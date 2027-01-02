@@ -42,7 +42,7 @@ namespace tin::install::xci
         {
             inst::ui::instPage::setInstInfoText("inst.info_page.top_info0"_lang + ncaFileName + "...");
             inst::ui::instPage::setInstBarPerc(0);
-            inst::ui::instPage::setProgressDetailText("0% • Calculating... • -- MB/s");
+            inst::ui::instPage::setProgressDetailText("0% • " + Tr("Calculating...") + " • -- MB/s");
 
             auto lastTime = std::chrono::steady_clock::now();
             std::uint64_t lastBytes = 0;
@@ -72,7 +72,7 @@ namespace tin::install::xci
                         lastTime = now;
                     }
 
-                    std::string etaText = "Calculating...";
+                    std::string etaText = Tr("Calculating...");
                     if (emaRate > 0.0 && fileOff < ncaSize) {
                         const auto remaining = static_cast<std::uint64_t>(ncaSize - fileOff);
                         const auto seconds = static_cast<std::uint64_t>(remaining / emaRate);
@@ -84,7 +84,7 @@ namespace tin::install::xci
                         } else {
                             etaText = std::to_string(m) + ":" + (s < 10 ? "0" : "") + std::to_string(s);
                         }
-                        etaText += " remaining";
+                        etaText = Tr("{0} remaining", {etaText});
                     }
 
                     std::string speedText;
@@ -113,7 +113,7 @@ namespace tin::install::xci
                 fileOff += readSize;
             }
             inst::ui::instPage::setInstBarPerc(100);
-            inst::ui::instPage::setProgressDetailText("Done");
+            inst::ui::instPage::setProgressDetailText(Tr("Done"));
         }
         catch (std::exception& e)
         {

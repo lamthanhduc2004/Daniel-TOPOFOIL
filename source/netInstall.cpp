@@ -104,7 +104,7 @@ namespace netInstStuff{
             close(m_serverSocket);
             m_serverSocket = 0;
         }
-        inst::ui::mainApp->CreateShowDialog("Failed to initialize server socket!", (std::string)e.what(), {"OK"}, true);
+        inst::ui::mainApp->CreateShowDialog(Tr("Failed to initialize server socket!"), (std::string)e.what(), {"OK"}, true);
     }
 
     void OnUnwound()
@@ -187,7 +187,7 @@ namespace netInstStuff{
                 }
 
                 LOG_DEBUG("%s\n", "Preparing installation");
-                inst::ui::instPage::setInstInfoText("Transfer received. Install started...");
+                inst::ui::instPage::setInstInfoText(Tr("Transfer received. Install started..."));
                 inst::ui::instPage::setInstBarPerc(0);
                 inst::diag::NoteInstallStarted(currentName);
                 installTask->Prepare();
@@ -195,7 +195,7 @@ namespace netInstStuff{
                 inst::diag::RecordSuccess(currentName);
                 ++completedCount;
                 inst::ui::instPage::finishQueuedItem();
-                inst::ui::instPage::setInstInfoText("Install succeeded: " + currentName);
+                inst::ui::instPage::setInstInfoText(Tr("Install succeeded: {0}", {currentName}));
             }
         }
         catch (std::exception& e) {
@@ -205,14 +205,14 @@ namespace netInstStuff{
             fprintf(stdout, "%s", e.what());
             const std::string errorText = e.what();
             const std::string failedName = currentName.empty()
-                ? (urlNames.empty() ? std::string("unknown item") : urlNames.front())
+                ? (urlNames.empty() ? std::string(Tr("unknown item")) : urlNames.front())
                 : currentName;
             const auto failure = inst::diag::ClassifyFailure(errorText);
             inst::diag::RecordFailure(failedName, failure);
             if (failure.canceled) {
-                inst::ui::instPage::setInstInfoText("Installation canceled.");
+                inst::ui::instPage::setInstInfoText(Tr("Installation canceled."));
                 inst::ui::instPage::setInstBarPerc(0);
-                inst::ui::mainApp->CreateShowDialog("Canceled", inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
+                inst::ui::mainApp->CreateShowDialog(Tr("Canceled"), inst::diag::BuildUserMessage(failure), {"common.ok"_lang}, true);
             } else {
                 inst::ui::instPage::setInstInfoText("inst.info_page.failed"_lang + failedName);
                 inst::ui::instPage::setInstBarPerc(0);

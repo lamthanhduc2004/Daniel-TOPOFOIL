@@ -27,12 +27,23 @@ namespace inst::ftp {
         std::vector<CopyFile> files;
         std::vector<LibraryFile> packages;  // NSP files, usually the update it was made for.
         std::vector<std::string> notes;     // Instructions, which are the names of text files.
+        std::vector<LibraryFile> texts;     // Text files that also say something inside.
         std::vector<std::string> unknown;   // Files without a known place.
         std::vector<std::uint64_t> games;
         std::vector<std::uint64_t> system;
         std::uint64_t bytes = 0;
         std::string version; // Of the update it was made for; empty when unknown.
     };
+    // The language that the instructions say to choose, such as "Japanese", because a
+    // translation takes the place of another language.
+    struct LanguageChoice {
+        std::string language; // Empty when unknown.
+        bool console = false; // In the settings of the console instead of the game.
+    };
+    LanguageChoice FindLanguage(const std::vector<std::string>& notes);
+    // UTF-8 from a text file, which Windows may have saved as UTF-16.
+    std::string DecodeText(const std::vector<std::uint8_t>& data);
+
     // A multiple of 65536 after a "v", such as "v196608"; empty when there is none.
     std::string UpdateVersion(const std::string& name);
 

@@ -21,8 +21,6 @@ namespace inst::ui {
         constexpr int kMenuX = 780;
         constexpr int kMenuY = 96;
         constexpr int kMenuRowHeight = 72;
-        const char* const kYes = "Yes";
-        const char* const kNo = "No";
 
         std::int64_t FreeSpace(NcmStorageId id)
         {
@@ -61,13 +59,13 @@ namespace inst::ui {
             return versions;
         }
 
-        const char* KindName(const inst::ftp::BundleItem& item)
+        std::string KindName(const inst::ftp::BundleItem& item)
         {
             switch (item.id.kind) {
-                case inst::ftp::PackageKind::Game: return "Base";
-                case inst::ftp::PackageKind::Update: return "Update";
-                case inst::ftp::PackageKind::Dlc: return "DLC";
-                default: return "File";
+                case inst::ftp::PackageKind::Game: return Tr("Base");
+                case inst::ftp::PackageKind::Update: return Tr("Update");
+                case inst::ftp::PackageKind::Dlc: return Tr("DLC");
+                default: return Tr("File");
             }
         }
     }
@@ -100,7 +98,7 @@ namespace inst::ui {
         this->Add(pu::ui::elm::Rectangle::New(8, 302, kMenuX - 24, 350, COLOR("#17171CD0"), 16));
         this->Add(pu::ui::elm::Rectangle::New(kMenuX - 8, 84, 1280 - kMenuX, 568, COLOR("#17171CD0"), 16));
         this->heading = text(20, 20, 30);
-        this->heading->SetText("Install from FTP");
+        this->heading->SetText(Tr("Install from FTP"));
         this->title = text(200, 100, 28);
         this->summary = text(200, 180, 20);
         this->warning = text(200, 238, 20);
@@ -129,7 +127,7 @@ namespace inst::ui {
         const auto selected = static_cast<std::size_t>(std::count_if(this->items.begin(), this->items.end(), [](const auto& item) { return item.selected; }));
         const auto& first = this->items.front();
         this->title->SetText(selected == 1 ? inst::ftp::WrapColumns(ftpInstStuff::packageTitle(first.file.path), 36, 2)
-            : std::to_string(selected) + " selected files");
+            : Tr("{0} selected files", {std::to_string(selected)}));
         std::vector<std::uint8_t> data;
         if (first.id.baseTitleId != 0 && inst::offline::TryGetIconData(first.id.baseTitleId, data) && !data.empty()) {
             this->cover->SetJpegImage(data.data(), static_cast<s32>(data.size()));
@@ -177,21 +175,21 @@ namespace inst::ui {
         const auto choice = [&](int row, const std::string& name, inst::ftp::PackageKind kind, bool on) {
             const auto total = this->optional(kind, false), missing = this->optional(kind, true);
             const std::string several = missing > 1 ? " (" + std::to_string(missing) + ")" : "";
-            lines.push_back({row, name, total == 0 ? "None found" : missing == 0 ? "Installed" : (on ? kYes : kNo) + several, missing != 0 && on});
+            lines.push_back({row, name, total == 0 ? Tr("None found") : missing == 0 ? Tr("Installed") : (on ? "common.yes"_lang : "common.no"_lang) + several, missing != 0 && on});
         };
         std::size_t count = 0;
         const auto size = this->includedSize(count);
         const auto space = this->freeSpace[inst::config::ftpInstallToNand ? 1 : 0];
         const bool update = inst::config::ftpXciUpdate, dlc = inst::config::ftpXciDlc;
         const bool cartridge = this->hasCartridge();
-        lines.push_back({RowLocation, "Location", inst::config::ftpInstallToNand ? "System memory" : "microSD card", true});
-        choice(RowUpdate, "Latest update", inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate);
-        choice(RowDlc, "All DLC", inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc);
+        lines.push_back({RowLocation, Tr("Location"), inst::config::ftpInstallToNand ? Tr("System memory") : Tr("microSD card"), true});
+        choice(RowUpdate, Tr("Latest update"), inst::ftp::PackageKind::Update, inst::config::ftpIncludeUpdate);
+        choice(RowDlc, Tr("All DLC"), inst::ftp::PackageKind::Dlc, inst::config::ftpIncludeDlc);
         // Rows without any effect would only distract.
-        if (cartridge) lines.push_back({RowExtras, "Inside XCI", update && dlc ? "Update and DLC" : update ? "Update only" : dlc ? "DLC only" : "Game only", update || dlc});
+        if (cartridge) lines.push_back({RowExtras, Tr("Inside XCI"), update && dlc ? Tr("Update and DLC") : update ? Tr("Update only") : dlc ? Tr("DLC only") : Tr("Game only"), update || dlc});
         if (std::any_of(this->items.begin(), this->items.end(), [](const auto& item) { return item.installed; }))
-            lines.push_back({RowReinstall, "Reinstall", this->reinstall ? kYes : kNo, this->reinstall});
-        lines.push_back({RowInstall, count == 0 ? "Nothing to install" : count == 1 ? "Install" : "Install " + std::to_string(count) + " files", "", true});
+            lines.push_back({RowReinstall, Tr("Reinstall"), this->reinstall ? "common.yes"_lang : "common.no"_lang, this->reinstall});
+        lines.push_back({RowInstall, count == 0 ? Tr("Nothing to install") : count == 1 ? Tr("Install") : Tr("Install {0} files", {std::to_string(count)}), "", true});
         this->menu->ClearItems();
         this->shown.clear();
         int selected = static_cast<int>(lines.size()) - 1;
@@ -213,9 +211,9 @@ namespace inst::ui {
         this->installButton->SetY(kMenuY + (static_cast<int>(lines.size()) - 1) * kMenuRowHeight);
         this->menu->SetSelectedIndex(selected);
 
-        this->summary->SetText((cartridge && !(update && dlc) ? "To download: up to " : "To download: ") + inst::ftp::FormatSize(size) + "\nFree space: " +
-            (space < 0 ? "unknown" : inst::ftp::FormatSize(static_cast<std::uint64_t>(space))));
-        this->warning->SetText(space >= 0 && size > static_cast<std::uint64_t>(space) ? "Not enough free space" : "");
+        this->summary->SetText((cartridge && !(update && dlc) ? Tr("To download: up to {0}", {inst::ftp::FormatSize(size)}) : Tr("To download: {0}", {inst::ftp::FormatSize(size)})) + "\n" +
+            Tr("Free space: {0}", {space < 0 ? Tr("unknown") : inst::ftp::FormatSize(static_cast<std::uint64_t>(space))}));
+        this->warning->SetText(space >= 0 && size > static_cast<std::uint64_t>(space) ? Tr("Not enough free space") : "");
         this->drawRows();
     }
 
@@ -243,13 +241,13 @@ namespace inst::ui {
             }
             row.name->SetText(inst::ftp::FitColumns(name, 40));
             row.kind->SetText(KindName(item));
-            row.state->SetText(item.installed && !included ? "Installed" : !included ? "Skipped" : item.file.hasSize ? inst::ftp::FormatSize(item.file.size) : "Unknown size");
+            row.state->SetText(item.installed && !included ? Tr("Installed") : !included ? Tr("Skipped") : item.file.hasSize ? inst::ftp::FormatSize(item.file.size) : Tr("Unknown size"));
         }
         const bool more = this->items.size() > kRows;
         this->pages->SetVisible(more);
-        if (more) this->pages->SetText(std::to_string(this->firstRow + 1) + "-" + std::to_string(std::min(this->firstRow + kRows, this->items.size())) +
-            " of " + std::to_string(this->items.size()));
-        this->hints->SetText(std::string("\uE0E0 Select    ") + (more ? "\uE0E4/\uE0E5 Page    " : "") + "\uE0E1 Back");
+        if (more) this->pages->SetText(Tr("{0} of {1}", {std::to_string(this->firstRow + 1) + "-" + std::to_string(std::min(this->firstRow + kRows, this->items.size())),
+            std::to_string(this->items.size())}));
+        this->hints->SetText("\uE0E0 " + Tr("Select") + "    " + (more ? "\uE0E4/\uE0E5 " + Tr("Page") + "    " : "") + "\uE0E1 " + Tr("Back"));
     }
 
     void ftpInstallPage::activate(int index)
@@ -269,8 +267,8 @@ namespace inst::ui {
             if (count == 0) return;
             const auto space = this->freeSpace[inst::config::ftpInstallToNand ? 1 : 0];
             this->confirmed = space < 0 || size <= static_cast<std::uint64_t>(space) ||
-                mainApp->CreateShowDialog("Not enough free space", "The files need " + inst::ftp::FormatSize(size) + " or more,\nbut only " +
-                    inst::ftp::FormatSize(static_cast<std::uint64_t>(space)) + " is free.", {"common.cancel"_lang, "Install anyway"}, false) == 1;
+                mainApp->CreateShowDialog(Tr("Not enough free space"), Tr("The files need {0} or more,\nbut only {1} is free.", {inst::ftp::FormatSize(size),
+                    inst::ftp::FormatSize(static_cast<std::uint64_t>(space))}), {"common.cancel"_lang, Tr("Install anyway")}, false) == 1;
             return;
         } else return;
         this->draw(index);

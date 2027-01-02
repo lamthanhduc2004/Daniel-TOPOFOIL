@@ -33,6 +33,10 @@ namespace Language {
         std::string languagePath;
         int langInt = ResolveConfiguredLanguage();
         switch (langInt) {
+            case inst::config::kVietnamese:
+                languagePath = "romfs:/lang/vi.json";
+                pu::ui::render::SetDefaultFont(kVietnameseFont);
+                break;
             case SetLanguage_JA:
                 languagePath = "romfs:/lang/jp.json";
                 break;
@@ -112,6 +116,25 @@ namespace Language {
         return j.get<std::string>();
     }
 
+    std::string Translate(const std::string& english, std::initializer_list<std::string> values) {
+        std::string text = english;
+        const auto texts = lang.find("texts");
+        if (texts != lang.end()) {
+            const auto found = texts->find(english);
+            if (found != texts->end() && found->is_string()) text = found->get<std::string>();
+        }
+        if (values.size() == 0) return text;
+        std::string result;
+        for (std::size_t i = 0; i < text.size(); i++) {
+            const std::size_t number = i + 2 < text.size() && text[i] == '{' && text[i + 2] == '}' ? static_cast<std::size_t>(text[i + 1] - '0') : values.size();
+            if (number < values.size()) {
+                result += *(values.begin() + number);
+                i += 2;
+            } else result += text[i];
+        }
+        return result;
+    }
+
     std::string GetRandomMsg() {
         json j = Language::GetRelativeJson(lang, "inst.finished");
         srand(time(NULL));
@@ -122,6 +145,8 @@ namespace Language {
     {
         const int langInt = ResolveConfiguredLanguage();
         switch (langInt) {
+            case inst::config::kVietnamese:
+                return "vi";
             case SetLanguage_JA:
                 return "ja";
             case SetLanguage_FR:

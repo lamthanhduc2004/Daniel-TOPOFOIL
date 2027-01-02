@@ -26,7 +26,7 @@
 namespace inst::ui {
     extern MainApplication *mainApp;
 
-    std::vector<std::string> languageStrings = {"English", "日本語", "Français", "Deutsch", "Italiano", "Español", "Português", "Korean", "Русский", "簡体中文","繁體中文"};
+    std::vector<std::string> languageStrings = {"Tiếng Việt", "English", "日本語", "Français", "Deutsch", "Italiano", "Español", "Português", "Korean", "Русский", "簡体中文","繁體中文"};
 
     namespace {
         // Keep the form highlight in place while its dropdown handles input.
@@ -82,7 +82,7 @@ namespace inst::ui {
             labels.reserve(remotes.size());
             for (const auto& remote : remotes) {
                 const std::string prefix = remote.favourite ? "* " : "";
-                const std::string suffix = IsActiveRemote(remote) ? " (Active)" : "";
+                const std::string suffix = IsActiveRemote(remote) ? " " + Tr("(Active)") : "";
                 const int titleLength = std::max(1, kMaxRemoteChoiceLength - static_cast<int>(prefix.size() + suffix.size()));
                 std::string label = prefix + inst::util::shortenString(remote.title, titleLength, false) + suffix;
                 labels.push_back(label);
@@ -102,8 +102,8 @@ namespace inst::ui {
             if (normalized == "firefox")
                 return "Firefox (Windows)";
             if (normalized == "custom")
-                return "Custom";
-            return "Default (CyberFoil)";
+                return Tr("Custom");
+            return Tr("Default (CyberFoil)");
         }
 
         int GetUserAgentProfileChoiceIndex(const std::string& mode)
@@ -137,11 +137,16 @@ namespace inst::ui {
             return "default";
         }
 
+        std::size_t Columns(const std::string& text)
+        {
+            return std::count_if(text.begin(), text.end(), [](char c) { return (c & 0xC0) != 0x80; });
+        }
+
         std::vector<std::string> WrapDialogText(const std::string& text, std::size_t maxLineChars)
         {
             std::vector<std::string> lines;
             if (text.empty()) {
-                lines.push_back("No changelog available for this release.");
+                lines.push_back(Tr("No changelog available for this release."));
                 return lines;
             }
 
@@ -158,7 +163,7 @@ namespace inst::ui {
                 std::string line;
                 while (words >> word) {
                     const std::string candidate = line.empty() ? word : (line + " " + word);
-                    if (candidate.size() <= maxLineChars) {
+                    if (Columns(candidate) <= maxLineChars) {
                         line = candidate;
                         continue;
                     }
@@ -168,7 +173,7 @@ namespace inst::ui {
                         line.clear();
                     }
 
-                    if (word.size() <= maxLineChars) {
+                    if (Columns(word) <= maxLineChars) {
                         line = word;
                         continue;
                     }
@@ -185,7 +190,7 @@ namespace inst::ui {
             }
 
             if (lines.empty())
-                lines.push_back("No changelog available for this release.");
+                lines.push_back(Tr("No changelog available for this release."));
             return lines;
         }
 
@@ -205,19 +210,19 @@ namespace inst::ui {
                         body.push_back('\n');
                     body += lines[static_cast<std::size_t>(i)];
                 }
-                body += "\n\nPage " + std::to_string(page + 1) + "/" + std::to_string(totalPages);
+                body += "\n\n" + Tr("Page {0} of {1}", {std::to_string(page + 1), std::to_string(totalPages)});
 
                 std::vector<std::string> options;
                 std::vector<int> actions;
                 if (page > 0) {
-                    options.push_back("Previous");
+                    options.push_back(Tr("Previous"));
                     actions.push_back(-1);
                 }
                 if (page + 1 < totalPages) {
-                    options.push_back("Next");
+                    options.push_back(Tr("Next"));
                     actions.push_back(1);
                 }
-                options.push_back("Close");
+                options.push_back(Tr("Close"));
                 actions.push_back(0);
 
                 const int choice = mainApp->CreateShowDialog(title, body, options, false);
@@ -280,7 +285,7 @@ namespace inst::ui {
         this->batteryCap = Rectangle::New(0, 0, 3, 6, COLOR("#FFFFFF66"));
         this->pageInfoText = TextBlock::New(10, 89, "options.title"_lang, 30);
         this->pageInfoText->SetColor(COLOR("#FFFFFFFF"));
-        const std::string optionsHintText = " Select/Change    / Section     Back";
+        const std::string optionsHintText = Tr(" Select/Change    / Section     Back");
         this->butText = TextBlock::New(10, 678, optionsHintText, 20);
         this->butText->SetColor(COLOR("#FFFFFFFF"));
         this->bottomHintSegments = BuildBottomHintSegments(optionsHintText, 10, 20);
@@ -334,7 +339,7 @@ namespace inst::ui {
         this->remoteFormBorder = Rectangle::New(238, 80, 804, 574, inst::config::oledMode ? COLOR("#FFFFFF66") : COLOR("#170909FF"));
         this->remoteFormPanel = Rectangle::New(241, 83, 798, 568, inst::config::oledMode ? COLOR("#000000FA") : COLOR("#170909FA"));
         this->remoteFormTitle = TextBlock::New(270, 104, "Remote", 32);
-        this->remoteFormHint = TextBlock::New(270, 614, " Edit/Select     Cancel", 20);
+        this->remoteFormHint = TextBlock::New(270, 614, Tr(" Edit/Select     Cancel"), 20);
         this->remoteFormMenu = std::make_shared<RemoteFormMenu>(this->remoteFormLanProtocolDropdownVisible);
         this->remoteFormMenu->SetOnFocusColor(inst::theme::Color("highlight",
             inst::config::oledMode ? COLOR("#FFFFFF33") : COLOR("#00000070")));
@@ -424,23 +429,23 @@ namespace inst::ui {
         this->remoteFormLanProtocolPanel->SetVisible(false);
         this->remoteFormLanProtocolMenu->SetVisible(false);
         this->pageInfoText->SetVisible(true);
-        this->pageInfoText->SetText("Discover LAN Servers");
+        this->pageInfoText->SetText(Tr("Discover LAN Servers"));
         this->butText->SetVisible(true);
-        const std::string hint = " Cancel";
+        const std::string hint = Tr(" Cancel");
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         this->discoveryMenu->ClearItems();
         this->discoveryMenu->SetVisible(true);
         this->discoveryStatus->SetVisible(true);
-        this->discoveryStatus->SetText("Scanning LAN for about three seconds...\nAeroFoil LAN discovery must be enabled; allow UDP 8465.");
+        this->discoveryStatus->SetText(Tr("Scanning LAN for about three seconds...\nAeroFoil LAN discovery must be enabled; allow UDP 8465."));
         try {
             this->discoveryThread = std::thread([this]() {
                 try { this->discoveryResult = inst::discovery::ScanLan(this->discoveryCancel); }
-                catch (...) { this->discoveryResult.error = "Discovery failed: networking or memory unavailable."; }
+                catch (...) { this->discoveryResult.error = Tr("Discovery failed: networking or memory unavailable."); }
                 this->discoveryDone.store(true, std::memory_order_release);
             });
         } catch (...) {
-            this->discoveryResult.error = "Cannot start discovery worker.";
+            this->discoveryResult.error = Tr("Cannot start discovery worker.");
             this->discoveryDone.store(true, std::memory_order_release);
         }
     }
@@ -460,7 +465,7 @@ namespace inst::ui {
     void optionsPage::updateDiscovery(u64 down) {
         if (down & HidNpadButton_B) {
             this->discoveryCancel.store(true);
-            this->discoveryStatus->SetText("Cancelling discovery...");
+            this->discoveryStatus->SetText(Tr("Cancelling discovery..."));
         }
         if (this->discoveryDone.load(std::memory_order_acquire) && !this->discoveryFinished) {
             if (this->discoveryThread.joinable()) this->discoveryThread.join();
@@ -469,7 +474,7 @@ namespace inst::ui {
             for (const auto& server : this->discoveryResult.servers) {
                 auto item = MenuItem::New((server.name.empty() ? "AeroFoil" : server.name) + "\n" +
                     server.address + ":" + std::to_string(server.port) + "    " + server.version +
-                    (server.isPublic ? "    Public" : "    Private"));
+                    "    " + (server.isPublic ? Tr("Public") : Tr("Private")));
                 item->SetColor(COLOR("#FFFFFFFF"));
                 item->AddOnClick([this]() {
                     if (this->discoveryVisible && this->discoveryFinished && !this->discoveryCancel.load())
@@ -478,12 +483,12 @@ namespace inst::ui {
                 this->discoveryMenu->AddItem(item);
             }
             this->discoveryMenu->SetSelectedIndex(0);
-            std::string status = this->discoveryResult.error;
+            std::string status = Tr(this->discoveryResult.error);
             if (status.empty()) status = this->discoveryResult.servers.empty()
-                ? "No servers found. Enable LAN discovery and allow UDP 8465."
-                : "Select a server to fill the Remote form. Save Remote to apply it.";
-            this->discoveryStatus->SetText(status + "\nWi-Fi isolation / separate subnets can prevent discovery.");
-            const std::string hint = " Select server     Scan again     Back";
+                ? Tr("No servers found. Enable LAN discovery and allow UDP 8465.")
+                : Tr("Select a server to fill the Remote form. Save Remote to apply it.");
+            this->discoveryStatus->SetText(status + "\n" + Tr("Wi-Fi isolation / separate subnets can prevent discovery."));
+            const std::string hint = Tr(" Select server     Scan again     Back");
             this->butText->SetText(hint);
             this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         }
@@ -545,8 +550,8 @@ namespace inst::ui {
         const std::string& version = release.version;
         int choice;
         while ((choice = mainApp->CreateShowDialog("options.update.title"_lang, "options.update.desc0"_lang + version + "options.update.desc1"_lang,
-            {"options.update.opt0"_lang, "View Changelog", "common.cancel"_lang}, false)) == 1)
-            ShowPagedTextDialog("Changelog " + version, release.notes.empty() ? "No changelog available for this release." : release.notes);
+            {"options.update.opt0"_lang, Tr("View Changelog"), "common.cancel"_lang}, false)) == 1)
+            ShowPagedTextDialog(Tr("Changelog {0}", {version}), release.notes.empty() ? Tr("No changelog available for this release.") : release.notes);
         if (choice != 0) return;
 
         inst::ui::instPage::loadInstallScreen();
@@ -558,7 +563,7 @@ namespace inst::ui {
             return !inst::ui::instPage::isInstallCancelRequested();
         });
         if (!error.empty()) {
-            if (!inst::ui::instPage::isInstallCancelRequested()) mainApp->CreateShowDialog("options.update.failed"_lang, error + "\nThe installed version has not been changed.", {"common.ok"_lang}, false);
+            if (!inst::ui::instPage::isInstallCancelRequested()) mainApp->CreateShowDialog("options.update.failed"_lang, error + "\n" + Tr("The installed version has not been changed."), {"common.ok"_lang}, false);
             inst::ui::instPage::loadMainMenu();
             return;
         }
@@ -575,38 +580,40 @@ namespace inst::ui {
 
     std::string optionsPage::getMenuLanguage(int ourLangCode) {
         switch (ourLangCode) {
+            case inst::config::kVietnamese:
+                return languageStrings[0];
             case 1:
             case 12:
-                return languageStrings[0];
-            case 0:
                 return languageStrings[1];
+            case 0:
+                return languageStrings[2];
             case 2:
             case 13:
-                return languageStrings[2];
-            case 3:
                 return languageStrings[3];
-            case 4:
+            case 3:
                 return languageStrings[4];
+            case 4:
+                return languageStrings[5];
             case 5:
             case 14:
-                return languageStrings[5];
-            case 9:
                 return languageStrings[6];
-            case 7:
+            case 9:
                 return languageStrings[7];
-            case 10:
+            case 7:
                 return languageStrings[8];
-            case 6:
+            case 10:
                 return languageStrings[9];
-            case 11:
+            case 6:
                 return languageStrings[10];
+            case 11:
+                return languageStrings[11];
             default:
                 return "options.language.system_language"_lang;
         }
     }
 
     void optionsPage::setSectionNavText() {
-        static const std::vector<std::string> sectionLabels = {"General", "Remote", "System"};
+        static const std::vector<std::string> sectionLabels = {Tr("General"), "Remote", Tr("System")};
         const bool customHighlight = inst::theme::HasColor("highlight") || inst::theme::HasColor("accent");
         for (size_t i = 0; i < this->sectionTexts.size() && i < sectionLabels.size(); i++) {
             const bool selected = static_cast<int>(i) == this->selectedSection;
@@ -618,6 +625,7 @@ namespace inst::ui {
             if (selected && customHighlight && !this->tabsFocused) sectionColor.A /= 4;
             this->sectionHighlights[i]->SetColor(sectionColor);
             this->sectionTexts[i]->SetText(sectionLabels[i]);
+            this->sectionTexts[i]->SetY(152 + static_cast<int>(i) * 56 + (48 - this->sectionTexts[i]->GetTextHeight()) / 2);
             this->sectionTexts[i]->SetColor(selected && this->tabsFocused
                 ? inst::theme::Color("selected_text", COLOR("#FFFFFFFF"))
                 : (selected ? COLOR("#FFFFFFFF") : (this->tabsFocused ? COLOR("#FFFFFFCC") : COLOR("#FFFFFF99"))));
@@ -646,7 +654,7 @@ namespace inst::ui {
         if (this->selectedSection == 0) {
             addItem("options.menu_items.ignore_firm"_lang, true, inst::config::ignoreReqVers);
             addItem("options.menu_items.nca_verify"_lang, true, inst::config::validateNCAs);
-            addItem("Verbose install logs", true, inst::config::verboseInstallLogging);
+            addItem(Tr("Verbose install logs"), true, inst::config::verboseInstallLogging);
             addItem("options.menu_items.boost_mode"_lang, true, inst::config::overClock);
             addItem("options.menu_items.ask_delete"_lang, true, inst::config::deletePrompt);
             addItem("options.menu_items.sound"_lang, true, inst::config::soundEnabled);
@@ -660,26 +668,26 @@ namespace inst::ui {
             std::vector<inst::config::RemoteProfile> remotes = inst::config::LoadRemotes();
             std::string dbVersion = inst::offline::dbupdate::GetInstalledVersion();
             if (dbVersion.empty())
-                dbVersion = "not installed";
+                dbVersion = Tr("not installed");
             else
                 dbVersion = inst::util::shortenString(dbVersion, 24, false);
             const std::string activeLabel = inst::util::shortenString(ActiveRemoteLabel(remotes), 38, false);
-            addItem("Remotes: " + activeLabel + " (" + std::to_string(remotes.size()) + " saved)", false, false);
-            addItem("Add new Remote", false, false);
-            addItem("Discover LAN Servers", false, false);
+            addItem(Tr("Remotes: {0} ({1} saved)", {activeLabel, std::to_string(remotes.size())}), false, false);
+            addItem(Tr("Add new Remote"), false, false);
+            addItem(Tr("Discover LAN Servers"), false, false);
             const std::string uaMode = inst::config::remoteLegacyMode ? "tinfoil" : inst::config::httpUserAgentMode;
-            addItem("User-Agent profile: " + GetUserAgentProfileLabel(uaMode), false, false);
+            addItem(Tr("User-Agent profile: {0}", {GetUserAgentProfileLabel(uaMode)}), false, false);
             auto items = this->menu->GetItems();
             if (inst::config::remoteLegacyMode && items.size() > 3 && items[3] != nullptr)
                 items[3]->SetColor(COLOR("#FFFFFF88"));
-            addItem("Tinfoil Mode (legacy Remote compatibility)", true, inst::config::remoteLegacyMode);
+            addItem(Tr("Tinfoil Mode (legacy Remote compatibility)"), true, inst::config::remoteLegacyMode);
             addItem("options.menu_items.remote_hide_installed"_lang, true, inst::config::remoteHideInstalled);
             addItem("options.menu_items.remote_hide_installed_section"_lang, true, inst::config::remoteHideInstalledSection);
-            addItem("Hide cheats not matching local build / installed title", true, inst::config::remoteHideIncompatibleCheats);
+            addItem(Tr("Hide cheats not matching local build / installed title"), true, inst::config::remoteHideIncompatibleCheats);
             addItem("options.menu_items.remote_all_base_only"_lang, true, inst::config::remoteAllBaseOnly);
             addItem("options.menu_items.remote_start_grid_mode"_lang, true, inst::config::remoteStartGridMode);
-            addItem("Offline DB auto-check on startup", true, inst::config::offlineDbAutoCheckOnStartup);
-            addItem("Offline DB update (" + dbVersion + ")", false, false);
+            addItem(Tr("Offline DB auto-check on startup"), true, inst::config::offlineDbAutoCheckOnStartup);
+            addItem(Tr("Offline DB update ({0})", {dbVersion}), false, false);
             return;
         }
 
@@ -747,7 +755,7 @@ namespace inst::ui {
         this->touchActive = false;
         this->bottomHintTouch = {};
         this->pageInfoText->SetText("options.title"_lang);
-        const std::string hint = " Select/Change    / Section     Back";
+        const std::string hint = Tr(" Select/Change    / Section     Back");
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         this->refreshOptions();
@@ -789,9 +797,9 @@ namespace inst::ui {
         this->remoteListVisible = true;
         this->remoteListIndex = std::max(0, selectedIndex);
         this->tabsFocused = false;
-        this->pageInfoText->SetText("Memorized Remotes (" + std::to_string(this->remoteListProfiles.size()) + ")");
+        this->pageInfoText->SetText(Tr("Memorized Remotes ({0})", {std::to_string(this->remoteListProfiles.size())}));
 
-        const std::string hint = " Manage Remote     Back";
+        const std::string hint = Tr(" Manage Remote     Back");
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
 
@@ -803,7 +811,7 @@ namespace inst::ui {
                 label += "* ";
             label += inst::util::shortenString(remote.title, 52, false);
             if (IsActiveRemote(remote))
-                label += "  (Active)";
+                label += "  " + Tr("(Active)");
             auto item = pu::ui::elm::MenuItem::New(label);
             item->SetColor(COLOR("#FFFFFFFF"));
             this->menu->AddItem(item);
@@ -818,7 +826,7 @@ namespace inst::ui {
     void optionsPage::closeRemoteList() {
         this->remoteListVisible = false;
         this->pageInfoText->SetText("options.title"_lang);
-        const std::string hint = " Select/Change    / Section     Back";
+        const std::string hint = Tr(" Select/Change    / Section     Back");
         this->butText->SetText(hint);
         this->bottomHintSegments = BuildBottomHintSegments(hint, 10, 20);
         this->refreshOptions();
@@ -888,21 +896,21 @@ namespace inst::ui {
     }
 
     void optionsPage::refreshRemoteForm() {
-        const std::string mode = this->remoteFormProfile.legacyMode ? "Legacy Mode (Tinfoil)" : "CyberFoil Mode";
-        const std::string connection = this->remoteFormProfile.connection == "lan" ? "LAN only" :
-            (this->remoteFormProfile.connection == "wan" ? "WAN only" : "Auto (LAN first)");
+        const std::string mode = this->remoteFormProfile.legacyMode ? Tr("Legacy Mode (Tinfoil)") : Tr("CyberFoil Mode");
+        const std::string connection = this->remoteFormProfile.connection == "lan" ? Tr("LAN only") :
+            (this->remoteFormProfile.connection == "wan" ? Tr("WAN only") : Tr("Auto (LAN first)"));
         const auto addressOnly = [](const std::string& url) {
             const auto scheme = url.find("://");
             return scheme == std::string::npos ? url : url.substr(scheme + 3);
         };
         const std::vector<std::string> labels = {
-            "Mode", "LAN protocol", "LAN URL", "Remote URL", "Path (optional)", "Connection", "Username", "Password", "Title", "Favourite", "Save Remote"
+            Tr("Mode"), Tr("LAN protocol"), "LAN URL", "Remote URL", Tr("Path (optional)"), Tr("Connection"), Tr("Username"), Tr("Password"), Tr("Title"), Tr("Favourite"), Tr("Save Remote")
         };
         const std::vector<std::string> values = {
             mode, this->remoteFormLanProtocol == "https" ? "HTTPS" : "HTTP",
             addressOnly(this->remoteFormProfile.lanUrl), addressOnly(this->remoteFormProfile.wanUrl), this->remoteFormProfile.path, connection,
-            this->remoteFormProfile.username, this->remoteFormProfile.password.empty() ? "Not set" : "Set",
-            this->remoteFormProfile.title, this->remoteFormProfile.favourite ? "Yes" : "No"
+            this->remoteFormProfile.username, this->remoteFormProfile.password.empty() ? Tr("Not set") : Tr("Set"),
+            this->remoteFormProfile.title, this->remoteFormProfile.favourite ? Tr("Yes") : Tr("No")
         };
         const int selected = std::max(0, this->remoteFormMenu->GetSelectedIndex());
         this->remoteFormMenu->ClearItems();
@@ -914,7 +922,7 @@ namespace inst::ui {
         this->remoteFormMenu->SetSelectedIndex(std::min(selected, static_cast<int>(labels.size()) - 1));
         for (std::size_t row = 0; row < values.size(); ++row) {
             auto& text = this->remoteFormValues[row];
-            std::string display = values[row].empty() ? (row == 8 ? "Required" : "Not set") : values[row];
+            std::string display = values[row].empty() ? (row == 8 ? Tr("Required") : Tr("Not set")) : values[row];
             for (char& c : display) if (static_cast<unsigned char>(c) < 32 || c == 127) c = ' ';
             // Bound measurement work, preserving UTF-8 boundaries. Values are
             // clipped for display only; the editor receives the full saved URL.
@@ -961,7 +969,7 @@ namespace inst::ui {
     void optionsPage::editRemoteFormField() {
         const int field = this->remoteFormMenu->GetSelectedIndex();
         if (field == 0) {
-            const int choice = mainApp->CreateShowDialog("Remote mode", "Choose compatibility mode.",
+            const int choice = mainApp->CreateShowDialog(Tr("Remote mode"), Tr("Choose compatibility mode."),
                 {"CyberFoil", "Tinfoil (legacy)", "common.cancel"_lang}, false);
             if (choice == 0 || choice == 1) this->remoteFormProfile.legacyMode = choice == 1;
         } else if (field == 1) {
@@ -973,14 +981,14 @@ namespace inst::ui {
             const bool lan = field == 2;
             auto& endpoint = lan ? this->remoteFormProfile.lanUrl : this->remoteFormProfile.wanUrl;
             const int action = mainApp->CreateShowDialog(lan ? "LAN URL" : "Remote URL",
-                lan ? "Enter an IP or hostname and port. The LAN protocol is selected separately." :
-                    "Enter an IP or hostname and port. HTTPS is used automatically.",
-                {"Edit", "Clear", "common.cancel"_lang}, false);
+                lan ? Tr("Enter an IP or hostname and port. The LAN protocol is selected separately.") :
+                    Tr("Enter an IP or hostname and port. HTTPS is used automatically."),
+                {Tr("Edit"), Tr("Clear"), "common.cancel"_lang}, false);
             if (action == 1) endpoint.clear();
             else if (action == 0) {
                 const auto scheme = endpoint.find("://");
                 const auto currentAddress = scheme == std::string::npos ? endpoint : endpoint.substr(scheme + 3);
-                const auto value = TrimString(inst::util::softwareKeyboard("Enter IP or hostname[:port]", currentAddress, 512));
+                const auto value = TrimString(inst::util::softwareKeyboard(Tr("Enter IP or hostname[:port]"), currentAddress, 512));
                 if (!value.empty()) {
                     std::string normalized;
                     if (inst::config::NormalizeRemoteAddress(value, lan ? this->remoteFormLanProtocol : "https", normalized)) {
@@ -991,18 +999,18 @@ namespace inst::ui {
                         else this->remoteFormProfile.path = path;
                         endpoint = normalized;
                     }
-                    else mainApp->CreateShowDialog("Invalid address", lan ?
-                        "Enter a valid IP or hostname and port, without a scheme. Choose HTTP or HTTPS under LAN protocol." :
-                        "Enter a valid IP or hostname and port. Remote connections require HTTPS.", {"common.ok"_lang}, true);
+                    else mainApp->CreateShowDialog(Tr("Invalid address"), lan ?
+                        Tr("Enter a valid IP or hostname and port, without a scheme. Choose HTTP or HTTPS under LAN protocol.") :
+                        Tr("Enter a valid IP or hostname and port. Remote connections require HTTPS."), {"common.ok"_lang}, true);
                 }
             }
         } else if (field == 4) {
-            const int action = mainApp->CreateShowDialog("Remote path",
-                "Optional URL path, for example /remote.json. Editing or clearing it applies to both LAN and Remote URLs.",
-                {"Edit", "Clear", "common.cancel"_lang}, false);
+            const int action = mainApp->CreateShowDialog(Tr("Remote path"),
+                Tr("Optional URL path, for example /remote.json. Editing or clearing it applies to both LAN and Remote URLs."),
+                {Tr("Edit"), Tr("Clear"), "common.cancel"_lang}, false);
             if (action == 0 || action == 1) {
                 const auto path = action == 1 ? std::string{} : inst::config::NormalizeRemotePath(
-                    inst::util::softwareKeyboard("Enter URL path (optional)", this->remoteFormProfile.path, 512));
+                    inst::util::softwareKeyboard(Tr("Enter URL path (optional)"), this->remoteFormProfile.path, 512));
                 std::string lan, wan, validated;
                 const auto withPath = [&](const std::string& endpoint, std::string& result) {
                     if (endpoint.empty()) return true;
@@ -1015,18 +1023,18 @@ namespace inst::ui {
                     this->remoteFormProfile.path = path;
                     this->remoteFormProfile.lanUrl = lan;
                     this->remoteFormProfile.wanUrl = wan;
-                } else mainApp->CreateShowDialog("Invalid path", "Enter a valid URL path.", {"common.ok"_lang}, true);
+                } else mainApp->CreateShowDialog(Tr("Invalid path"), Tr("Enter a valid URL path."), {"common.ok"_lang}, true);
             }
         } else if (field == 5) {
-            const int choice = mainApp->CreateShowDialog("Connection preference", "Auto tries LAN connectivity first, then WAN if LAN is unreachable.",
-                {"Auto", "LAN only", "WAN only", "common.cancel"_lang}, false);
+            const int choice = mainApp->CreateShowDialog(Tr("Connection preference"), Tr("Auto tries LAN connectivity first, then WAN if LAN is unreachable."),
+                {"Auto", Tr("LAN only"), Tr("WAN only"), "common.cancel"_lang}, false);
             if (choice >= 0 && choice < 3) this->remoteFormProfile.connection = choice == 0 ? "auto" : (choice == 1 ? "lan" : "wan");
         } else if (field == 6) {
             this->remoteFormProfile.username = inst::util::softwareKeyboard("options.remote.user_hint"_lang, this->remoteFormProfile.username, 100);
         } else if (field == 7) {
             this->remoteFormProfile.password = inst::util::softwareKeyboard("options.remote.pass_hint"_lang, this->remoteFormProfile.password, 100);
         } else if (field == 8) {
-            this->remoteFormProfile.title = TrimString(inst::util::softwareKeyboard("Enter Remote title (required)", this->remoteFormProfile.title, 80));
+            this->remoteFormProfile.title = TrimString(inst::util::softwareKeyboard(Tr("Enter Remote title (required)"), this->remoteFormProfile.title, 80));
         } else if (field == 9) {
             this->remoteFormProfile.favourite = !this->remoteFormProfile.favourite;
         } else if (field == 10) {
@@ -1042,11 +1050,11 @@ namespace inst::ui {
         // resurrect the old endpoint through legacy migration.
         this->remoteFormProfile.host.clear();
         if (!inst::config::NormalizeRemoteProfile(this->remoteFormProfile, &error) || this->remoteFormProfile.title.empty()) {
-            mainApp->CreateShowDialog("Invalid Remote", error.empty() ? "Title is required." : error, {"common.ok"_lang}, true);
+            mainApp->CreateShowDialog(Tr("Invalid Remote"), error.empty() ? Tr("Title is required.") : error, {"common.ok"_lang}, true);
             return;
         }
         if (!inst::config::SaveRemote(this->remoteFormProfile, &error)) {
-            mainApp->CreateShowDialog("Failed to save Remote", error.empty() ? "Unknown error." : error, {"common.ok"_lang}, true);
+            mainApp->CreateShowDialog(Tr("Failed to save Remote"), error.empty() ? Tr("Unknown error.") : error, {"common.ok"_lang}, true);
             return;
         }
         if (this->remoteFormWasActive)
@@ -1056,11 +1064,11 @@ namespace inst::ui {
 
     void optionsPage::manageRemote(const inst::config::RemoteProfile& remote) {
         const int selectedIndex = this->menu->GetSelectedIndex();
-        std::string favouriteLabel = remote.favourite ? "Unset favourite" : "Set favourite";
+        std::string favouriteLabel = remote.favourite ? Tr("Unset favourite") : Tr("Set favourite");
         const int action = inst::ui::mainApp->CreateShowDialog(
             remote.title,
-            "Choose an action for this Remote.",
-            {"Use this Remote", "Edit Remote", favouriteLabel, "Delete Remote", "Cancel"},
+            Tr("Choose an action for this Remote."),
+            {Tr("Use this Remote"), Tr("Edit Remote"), favouriteLabel, Tr("Delete Remote"), Tr("Cancel")},
             false
         );
 
@@ -1074,12 +1082,12 @@ namespace inst::ui {
             updated.favourite = !updated.favourite;
             std::string error;
             if (!inst::config::SaveRemote(updated, &error))
-                inst::ui::mainApp->CreateShowDialog("Failed to save Remote", error.empty() ? "Unknown error." : error, {"common.ok"_lang}, true);
+                inst::ui::mainApp->CreateShowDialog(Tr("Failed to save Remote"), error.empty() ? Tr("Unknown error.") : error, {"common.ok"_lang}, true);
         } else if (action == 3) {
-            const int confirmDelete = inst::ui::mainApp->CreateShowDialog("Delete Remote?", "This cannot be undone.", {"Delete", "common.cancel"_lang}, false);
+            const int confirmDelete = inst::ui::mainApp->CreateShowDialog(Tr("Delete Remote?"), Tr("This cannot be undone."), {Tr("Delete"), "common.cancel"_lang}, false);
             if (confirmDelete == 0) {
                 if (!inst::config::DeleteRemote(remote.fileName)) {
-                    inst::ui::mainApp->CreateShowDialog("Failed to delete Remote", "Could not remove the Remote file.", {"common.ok"_lang}, true);
+                    inst::ui::mainApp->CreateShowDialog(Tr("Failed to delete Remote"), Tr("Could not remove the Remote file."), {"common.ok"_lang}, true);
                 } else if (IsActiveRemote(remote)) {
                     inst::config::remoteUrl.clear();
                     inst::config::remoteProfileFile.clear();
@@ -1403,11 +1411,11 @@ namespace inst::ui {
                 case 9: {
                     std::vector<inst::config::RemoteProfile> remotes = inst::config::LoadRemotes();
                     if (remotes.empty()) {
-                        inst::ui::mainApp->CreateShowDialog("Active Remote", "No memorized Remotes found. Add one first.", {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("Active Remote"), Tr("No memorized Remotes found. Add one first."), {"common.ok"_lang}, true);
                         break;
                     }
                     std::vector<std::string> choices = BuildRemoteChoices(remotes);
-                    int selectedRemote = inst::ui::mainApp->CreateShowDialog("Active Remote", "Choose which memorized Remote to use.", choices, false);
+                    int selectedRemote = inst::ui::mainApp->CreateShowDialog(Tr("Active Remote"), Tr("Choose which memorized Remote to use."), choices, false);
                     if (selectedRemote < 0 || selectedRemote >= static_cast<int>(remotes.size()))
                         break;
                     if (inst::config::SetActiveRemote(remotes[selectedRemote], true))
@@ -1417,7 +1425,7 @@ namespace inst::ui {
                 case 20: {
                     std::vector<inst::config::RemoteProfile> remotes = inst::config::LoadRemotes();
                     if (remotes.empty()) {
-                        inst::ui::mainApp->CreateShowDialog("Memorized Remotes", "No memorized Remotes found.", {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("Memorized Remotes"), Tr("No memorized Remotes found."), {"common.ok"_lang}, true);
                         break;
                     }
                     this->openRemoteList();
@@ -1430,25 +1438,25 @@ namespace inst::ui {
                 }
                 case 25: {
                     if (inst::config::remoteLegacyMode) {
-                        inst::ui::mainApp->CreateShowDialog("User-Agent profile", "Locked to Tinfoil while Tinfoil Mode is enabled.", {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("User-Agent profile"), Tr("Locked to Tinfoil while Tinfoil Mode is enabled."), {"common.ok"_lang}, true);
                         break;
                     }
 
                     const std::vector<std::string> profiles = {
-                        "Default (CyberFoil)",
+                        Tr("Default (CyberFoil)"),
                         "Tinfoil",
                         "Chrome (Windows)",
                         "Safari (iPhone)",
                         "Firefox (Windows)",
-                        "Custom"
+                        Tr("Custom")
                     };
                     int currentIndex = GetUserAgentProfileChoiceIndex(inst::config::httpUserAgentMode);
                     if (currentIndex < 0 || currentIndex >= static_cast<int>(profiles.size()))
                         currentIndex = 0;
                     const std::string currentLabel = profiles[currentIndex];
                     int profileChoice = inst::ui::mainApp->CreateShowDialog(
-                        "User-Agent profile",
-                        "Used for file/media downloads. Remote API always uses CyberFoil.",
+                        Tr("User-Agent profile"),
+                        Tr("Used for file/media downloads. Remote API always uses CyberFoil."),
                         profiles,
                         false
                     );
@@ -1459,9 +1467,9 @@ namespace inst::ui {
                     if (mode == "tinfoil") {
                         inst::config::httpUserAgent.clear();
                     } else if (mode == "custom") {
-                        std::string customUserAgent = TrimString(inst::util::softwareKeyboard("Enter custom User-Agent", inst::config::httpUserAgent, 300));
+                        std::string customUserAgent = TrimString(inst::util::softwareKeyboard(Tr("Enter custom User-Agent"), inst::config::httpUserAgent, 300));
                         if (customUserAgent.empty()) {
-                            inst::ui::mainApp->CreateShowDialog("Invalid User-Agent", "Custom User-Agent cannot be empty.", {"common.ok"_lang}, true);
+                            inst::ui::mainApp->CreateShowDialog(Tr("Invalid User-Agent"), Tr("Custom User-Agent cannot be empty."), {"common.ok"_lang}, true);
                             break;
                         }
                         inst::config::httpUserAgent = customUserAgent;
@@ -1474,8 +1482,8 @@ namespace inst::ui {
                     const std::string newLabel = GetUserAgentProfileLabel(inst::config::httpUserAgentMode);
                     if (newLabel != currentLabel) {
                         inst::ui::mainApp->CreateShowDialog(
-                            "User-Agent profile",
-                            "Current profile: " + newLabel,
+                            Tr("User-Agent profile"),
+                            Tr("Current profile: {0}", {newLabel}),
                             {"common.ok"_lang},
                             true
                         );
@@ -1527,55 +1535,55 @@ namespace inst::ui {
 
                     const std::string manifestUrl = inst::config::offlineDbManifestUrl;
                     if (manifestUrl.empty()) {
-                        inst::ui::mainApp->CreateShowDialog("Offline DB update", "Manifest URL is empty. Set offlineDbManifestUrl in config.json.", {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), Tr("Manifest URL is empty. Set offlineDbManifestUrl in config.json."), {"common.ok"_lang}, true);
                         break;
                     }
 
                     const auto check = inst::offline::dbupdate::CheckForUpdate(manifestUrl);
                     if (!check.success) {
-                        inst::ui::mainApp->CreateShowDialog("Offline DB update", "Check failed:\n" + check.error, {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), Tr("Check failed:") + "\n" + Tr(check.error), {"common.ok"_lang}, true);
                         break;
                     }
 
                     if (!check.updateAvailable) {
-                        std::string body = "Offline DB is up to date.";
+                        std::string body = Tr("Offline DB is up to date.");
                         if (!check.remoteVersion.empty())
-                            body += "\nVersion: " + check.remoteVersion;
-                        inst::ui::mainApp->CreateShowDialog("Offline DB update", body, {"common.ok"_lang}, true);
+                            body += "\n" + Tr("Version: {0}", {check.remoteVersion});
+                        inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), body, {"common.ok"_lang}, true);
                         break;
                     }
 
-                    std::string prompt = "A new offline DB is available.";
+                    std::string prompt = Tr("A new offline DB is available.");
                     if (!check.localVersion.empty())
-                        prompt += "\nCurrent: " + check.localVersion;
+                        prompt += "\n" + Tr("Current: {0}", {check.localVersion});
                     if (!check.remoteVersion.empty())
-                        prompt += "\nLatest: " + check.remoteVersion;
-                    prompt += "\n\nDownload and install now?";
-                    int applyNow = inst::ui::mainApp->CreateShowDialog("Offline DB update", prompt, {"Update", "common.cancel"_lang}, false);
+                        prompt += "\n" + Tr("Latest: {0}", {check.remoteVersion});
+                    prompt += "\n\n" + Tr("Download and install now?");
+                    int applyNow = inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), prompt, {Tr("Update"), "common.cancel"_lang}, false);
                     if (applyNow != 0)
                         break;
 
                     inst::ui::instPage::loadInstallScreen();
-                    inst::ui::instPage::setTopInstInfoText("Updating Offline DB");
-                    inst::ui::instPage::setInstInfoText("Preparing...");
+                    inst::ui::instPage::setTopInstInfoText(Tr("Updating Offline DB"));
+                    inst::ui::instPage::setInstInfoText(Tr("Preparing..."));
                     inst::ui::instPage::setInstBarPerc(0);
                     const auto apply = inst::offline::dbupdate::ApplyUpdate(manifestUrl, false,
                         [](const std::string& stage, double percent) {
-                            inst::ui::instPage::setInstInfoText(stage);
+                            inst::ui::instPage::setInstInfoText(Tr(stage));
                             inst::ui::instPage::setInstBarPerc(percent);
                         });
                     mainApp->LoadLayout(mainApp->optionspage);
 
                     if (!apply.success) {
-                        inst::ui::mainApp->CreateShowDialog("Offline DB update", "Update failed:\n" + apply.error, {"common.ok"_lang}, true);
+                        inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), Tr("Update failed:") + "\n" + Tr(apply.error), {"common.ok"_lang}, true);
                         break;
                     }
 
                     this->refreshOptions();
-                    std::string done = apply.updated ? "Offline DB updated successfully." : "Offline DB is already up to date.";
+                    std::string done = apply.updated ? Tr("Offline DB updated successfully.") : Tr("Offline DB is already up to date.");
                     if (!apply.version.empty())
-                        done += "\nVersion: " + apply.version;
-                    inst::ui::mainApp->CreateShowDialog("Offline DB update", done, {"common.ok"_lang}, true);
+                        done += "\n" + Tr("Version: {0}", {apply.version});
+                    inst::ui::mainApp->CreateShowDialog(Tr("Offline DB update"), done, {"common.ok"_lang}, true);
                     break;
                 }
                 case 19:
@@ -1590,36 +1598,39 @@ namespace inst::ui {
                     if (rc == -1) break;
                     switch(rc) {
                         case 0:
-                            inst::config::languageSetting = 1;
+                            inst::config::languageSetting = inst::config::kVietnamese;
                             break;
                         case 1:
-                            inst::config::languageSetting = 0;
+                            inst::config::languageSetting = 1;
                             break;
                         case 2:
-                            inst::config::languageSetting = 2;
+                            inst::config::languageSetting = 0;
                             break;
                         case 3:
-                            inst::config::languageSetting = 3;
+                            inst::config::languageSetting = 2;
                             break;
                         case 4:
-                            inst::config::languageSetting = 4;
+                            inst::config::languageSetting = 3;
                             break;
                         case 5:
-                            inst::config::languageSetting = 14;
+                            inst::config::languageSetting = 4;
                             break;
                         case 6:
-                            inst::config::languageSetting = 9;
+                            inst::config::languageSetting = 14;
                             break;
                         case 7:
-                            inst::config::languageSetting = 7;
+                            inst::config::languageSetting = 9;
                             break;
                         case 8:
-                            inst::config::languageSetting = 10;
+                            inst::config::languageSetting = 7;
                             break;
                         case 9:
-                            inst::config::languageSetting = 6;
+                            inst::config::languageSetting = 10;
                             break;
                         case 10:
+                            inst::config::languageSetting = 6;
+                            break;
+                        case 11:
                             inst::config::languageSetting = 11;
                             break;
                         default:
@@ -1642,7 +1653,7 @@ namespace inst::ui {
                             mainApp->CreateShowDialog("options.update.title_check_fail"_lang, "options.update.desc_check_fail"_lang, {"common.ok"_lang}, false);
                             break;
                         default:
-                            mainApp->CreateShowDialog("options.update.title_check_fail"_lang, "GitHub could not be reached, or has no release of this app.", {"common.ok"_lang}, false);
+                            mainApp->CreateShowDialog("options.update.title_check_fail"_lang, Tr("GitHub could not be reached, or has no release of this app."), {"common.ok"_lang}, false);
                     }
                     break;
                 case 18:

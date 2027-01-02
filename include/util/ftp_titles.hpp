@@ -30,6 +30,8 @@ namespace inst::ftp {
     // The font of the console lacks most Vietnamese letters. Text that contains
     // one of them is returned without marks, other text as it is.
     std::string WithoutVietnameseMarks(const std::string& text);
+    // Marks that are written after their letter, as on a Mac, cannot be drawn.
+    std::string Displayable(const std::string& text);
 
     // Text measured in columns: East Asian characters take two.
     std::string FitColumns(const std::string& text, std::size_t columns);

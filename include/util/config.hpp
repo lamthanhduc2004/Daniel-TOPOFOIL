@@ -35,6 +35,8 @@ namespace inst::config {
     extern std::string remotePass;
     extern std::string httpUserAgentMode;
     extern std::string httpUserAgent;
+    // The console has no Vietnamese, so it has its own number besides SetLanguage.
+    inline constexpr int kVietnamese = 100;
     extern int languageSetting;
     extern bool ignoreReqVers;
     extern bool validateNCAs;

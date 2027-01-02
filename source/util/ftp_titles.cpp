@@ -131,6 +131,15 @@ namespace inst::ftp {
         return found ? plain : text;
     }
 
+    std::string Displayable(const std::string& text)
+    {
+        for (std::size_t i = 0; i + 1 < text.size(); i++) {
+            const auto first = static_cast<unsigned char>(text[i]), second = static_cast<unsigned char>(text[i + 1]);
+            if (first == 0xCC || (first == 0xCD && second < 0xB0)) return WithoutVietnameseMarks(text);
+        }
+        return text;
+    }
+
     std::string FitColumns(const std::string& text, std::size_t columns)
     {
         if (columns < 4 || CountColumns(text) <= columns) return text;

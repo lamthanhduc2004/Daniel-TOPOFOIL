@@ -280,7 +280,7 @@ namespace inst::ui {
             void setLoadingProgress(int percent, bool visible);
             void applyAllSectionSort();
             std::string getAllSortModeLabel() const;
-            const char* getBrowseSortLabel() const;
+            std::string getBrowseSortLabel() const;
             void applyBrowseSort();
             void openSearchDialog();
             void openSortDialog();
